@@ -12,7 +12,11 @@ const read = (p) => fs.readFileSync(p, 'utf8');
 const files = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
 const sources = read(path.join(LEDGER, 'REQUIREMENTS-SOURCES.md'));
 const reqs = read(path.join(LEDGER, 'REQUIREMENTS.md'));
-const rowIds = new Set([...reqs.matchAll(/^- \[[ x]\] ([A-Z]+-\d+):/gm)].map((m) => m[1]));
+// The one row standard (workspace-config standards/REQUIREMENT-ROW-FORMAT.md, id grammar widened 2026-12-15T11:55Z):
+// - [ ] **ID** text — check|planned|owed: … · source: …
+const STANDARD_ROW = /^- \[[ x]\] \*\*[A-Z][A-Z0-9]*(?:-[A-Za-z0-9]+)+\*\* .+ — (check|planned|owed): .+ · source: .*/;
+const rowLines = reqs.split('\n').filter((l) => /^- \[[ xX~]\] /.test(l));
+const rowIds = new Set([...reqs.matchAll(/^- \[[ x]\] \*\*([A-Z][A-Z0-9]*(?:-[A-Za-z0-9]+)+)\*\*/gm)].map((m) => m[1]));
 const POINTER = '.planning/REQUIREMENTS.md';
 
 function section(name) {
@@ -32,8 +36,8 @@ test('every listed row exists and cites its file', () => {
     const file = line.split('|')[1].trim();
     for (const id of rowsOf(line.split('|')[2])) {
       assert.ok(rowIds.has(id), 'row does not exist: ' + id);
-      const row = reqs.split('\n').find((l) => l.includes(id + ':') && l.startsWith('- ['));
-      assert.ok(row.includes(file + ':'), id + ' does not cite ' + file);
+      const row = rowLines.find((l) => l.includes('**' + id + '**'));
+      assert.ok(row.split(' · source: ').pop().includes(file + ':'), id + ' does not cite ' + file);
     }
   }
 });
@@ -59,4 +63,11 @@ test('requirement-shaped text in a "none" file needs a justification', () => {
 test('no unticked row is evidence-free and no email appears on a page (WC-011)', () => {
   for (const f of files.filter((x) => x.endsWith('.html'))) assert.ok(!/[\w.+-]+@[\w-]+\.[\w.]+/.test(read(path.join(root, f))), 'email-shaped text in ' + f);
   assert.ok(rowIds.size >= 1);
+});
+
+test('every row is a bold standard row, and all 13 rows are there (WC-001..WC-013)', () => {
+  for (const l of rowLines) assert.match(l, STANDARD_ROW, 'not a standard row: ' + l.slice(0, 80));
+  const want = Array.from({ length: 13 }, (_, i) => 'WC-' + String(i + 1).padStart(3, '0'));
+  assert.deepStrictEqual([...rowIds].sort(), want);
+  assert.strictEqual(rowLines.length, 13);
 });
