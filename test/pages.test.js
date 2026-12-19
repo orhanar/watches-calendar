@@ -29,52 +29,131 @@ test('WC-011 no email-shaped text on any page', () => {
   for (const s of [home, priv]) assert.ok(!/[\w.+-]+@[\w-]+\.[\w.]+/.test(s));
 });
 
-// contrast helpers
+
+const css = read('site.css');
+const rootBlock = (re) => { const m = css.match(re); assert.ok(m, 'token block missing: ' + re); return m[1]; };
+const tokens = (block) => Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)].map((m) => [m[1], m[2]]));
+const light = tokens(rootBlock(/:root\s*\{([^}]*)\}/));
+const dark = tokens(rootBlock(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([^}]*)\}/));
+
 const lum = (hex) => {
   const c = hex.replace('#', '').match(/../g).map((h) => parseInt(h, 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
-test('WC-012 both pages declare viewport, light and dark colours, all pairs AA (4.5:1)', () => {
+test('WC-012 one token set: bg, surface, text, muted, accent in light and dark, dark has its own surface and accent', () => {
+  for (const set of [light, dark]) for (const k of ['bg', 'surface', 'text', 'muted', 'accent', 'accent-ink', 'line', 'bezel']) assert.ok(set[k], 'token missing: ' + k);
+  assert.notStrictEqual(light.surface, dark.surface);
+  assert.notStrictEqual(light['accent-ink'], dark['accent-ink']);
+  assert.notStrictEqual(dark['accent-ink'], '#8ab4f8', 'dark accent must not be the browser-default blue');
+  assert.match(css, /color-scheme:\s*light dark/);
+  for (const s of [home, priv]) assert.match(s, /<meta name="color-scheme" content="light dark">/);
+});
+
+test('WC-012 tokens only: no colour literal outside the two token blocks, pages carry no inline colour or style', () => {
+  const outside = css.replace(/:root\s*\{[^}]*\}/g, '').replace(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*\}/g, '');
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/.test(outside), 'colour literal outside tokens');
   for (const s of [home, priv]) {
-    assert.match(s, /name="viewport" content="width=device-width,initial-scale=1"/);
-    assert.match(s, /prefers-color-scheme:dark/);
-  }
-  const pairs = { light_text: ['#222222', '#ffffff'], dark_text: ['#dddddd', '#111111'], light_link: ['#0b57d0', '#ffffff'], dark_link: ['#8ab4f8', '#111111'] };
-  for (const [k, [fg, bg]] of Object.entries(pairs)) {
-    assert.ok(ratio(fg, bg) >= 4.5, k + ' contrast ' + ratio(fg, bg));
-    for (const s of [home, priv]) assert.ok(s.toLowerCase().includes(fg) || s.toLowerCase().includes('#' + fg[1] + fg[3] + fg[5]), k + ' colour not used in page: ' + fg);
+    assert.ok(!/<style/i.test(s), 'inline <style>');
+    assert.ok(!/ style="/i.test(s), 'inline style attribute');
+    assert.ok(!/#[0-9a-fA-F]{6}\b/.test(s.replace(/<!--[\s\S]*?-->/g, '')), 'colour literal in markup');
+    assert.match(s, /<link rel="stylesheet" href="site\.css">/);
   }
 });
 
-test('WC-012 rendered at 360px wide, light and dark: no horizontal scroll, links >= 44px', () => {
+test('WC-012 AA contrast (4.5:1) for text, muted and link ink on bg and surface, light and dark', () => {
+  for (const [name, set] of [['light', light], ['dark', dark]]) for (const fg of ['text', 'muted', 'accent-ink']) for (const bg of ['bg', 'surface']) {
+    assert.ok(ratio(set[fg], set[bg]) >= 4.5, `${name} ${fg} on ${bg}: ${ratio(set[fg], set[bg]).toFixed(2)}`);
+  }
+  for (const [name, set] of [['light', light], ['dark', dark]]) assert.ok(ratio(set.accent, set.bg) >= 3, name + ' accent (non-text, 3:1) on bg');
+});
+
+test('WC-012 designed links: custom underline, hover, focus ring, padding-based 44px target, no line-height hack', () => {
+  const a = css.match(/(^|\n)a\s*\{([^}]*)\}/);
+  assert.ok(a, 'no a rule');
+  assert.match(a[2], /color:\s*var\(--accent-ink\)/);
+  assert.match(a[2], /text-decoration-color:/);
+  assert.match(a[2], /text-underline-offset:/);
+  assert.match(a[2], /min-height:\s*44px/);
+  assert.match(css, /a:hover\s*\{/);
+  assert.match(css, /a:focus-visible\s*\{[^}]*outline:/);
+  assert.ok(!/line-height:\s*44px/.test(css));
+});
+
+test('WC-012 shared header with home wordmark, shared footer with Privacy, illustration and hero on the home page', () => {
+  for (const s of [home, priv]) {
+    assert.match(s, /<header class="site">[\s\S]*<a [^>]*href="index\.html"[^>]*>[\s\S]*Watches Calendar[\s\S]*<\/header>/);
+    assert.match(s, /<footer class="site">[\s\S]*<a [^>]*href="privacy\.html"[^>]*>Privacy policy<\/a>[\s\S]*<\/footer>/);
+    assert.ok((s.match(/<nav/g) || []).length <= 1, 'one nav layer');
+    assert.ok(!/[\u2190-\u21ff\u2600-\u27bf\u{1f300}-\u{1faff}]/u.test(s), 'no glyph icons');
+  }
+  assert.match(home, /<svg[^>]*class="watch"[^>]*aria-hidden="true"/);
+  assert.match(home, /class="hero card"/);
+  assert.strictEqual((home.replace(/<head>[\s\S]*?<\/head>/, '').replace(/<header[\s\S]*?<\/header>/, '').match(/Watches Calendar/g) || []).length, 0, 'app name is said once, in the header wordmark');
+});
+
+const scopesDoc = [...read('docs/oauth-verification.md').matchAll(/https:\/\/www\.googleapis\.com\/auth\/([a-z.]+)/g)].map((m) => m[1]);
+test('WC-009 privacy page lists exactly the scopes in docs/oauth-verification.md, with the right access word', () => {
+  const docSet = [...new Set(scopesDoc)].sort();
+  assert.ok(docSet.length === 3, 'doc should name 3 scopes, got ' + docSet);
+  const items = [...priv.matchAll(/<li data-scope="([a-z.]+)">([\s\S]*?)<\/li>/g)];
+  assert.deepStrictEqual(items.map((m) => m[1]).sort(), docSet);
+  for (const [, scope, text] of items) assert.match(text, scope.endsWith('.readonly') ? /read only/ : /read and write/, scope);
+});
+
+test('WC-009 privacy page keeps the Limited Use sentence word for word, dates itself, and names no owner-only twice', () => {
+  assert.ok(priv.includes('Use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.'));
+  assert.match(priv, /Last updated 19 December 2026/);
+  assert.match(priv, /Contact/);
+  assert.strictEqual((priv.match(/only by its owner|owner-only|only its owner/gi) || []).length, 1);
+  assert.match(priv, /<a [^>]*href="https:\/\/myaccount\.google\.com\/permissions"[^>]*>Google Account permissions<\/a>/);
+  assert.match(priv, /Google Calendar/); assert.match(priv, /stored securely on the Watch/);
+});
+
+test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal scroll, links >= 44px, content fills the viewport, tokens applied', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wc-pw-'));
+  const pw = require.resolve('playwright').replace(/\\/g, '/');
   const script = `
-    const { chromium } = require('${require.resolve('playwright').replace(/\\/g, '/')}');
+    const { chromium } = require('${pw}');
     (async () => {
       const b = await chromium.launch();
       const out = [];
-      for (const scheme of ['light', 'dark']) for (const f of ['index', 'privacy']) {
-        const p = await b.newPage({ viewport: { width: 360, height: 640 }, colorScheme: scheme, deviceScaleFactor: 1 });
+      for (const width of [360, 1280]) for (const scheme of ['light', 'dark']) for (const f of ['index', 'privacy']) {
+        const p = await b.newPage({ viewport: { width, height: width === 360 ? 640 : 800 }, colorScheme: scheme, deviceScaleFactor: 1 });
         await p.goto('file://${root}/' + f + '.html');
         const r = await p.evaluate(() => ({
           overflow: document.documentElement.scrollWidth > window.innerWidth,
-          links: [...document.querySelectorAll('a')].map((a) => { const r = a.getBoundingClientRect(); return [r.width, r.height]; }),
-          bg: getComputedStyle(document.body).backgroundColor
+          height: document.documentElement.scrollHeight,
+          links: [...document.querySelectorAll('a')].map((a) => { const r = a.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }),
+          bg: getComputedStyle(document.body).backgroundColor,
+          deco: [...document.querySelectorAll('a:not(.brand)')].map((a) => getComputedStyle(a).textDecorationLine + '|' + getComputedStyle(a).textUnderlineOffset),
+          contentWidth: Math.round(document.querySelector('main').getBoundingClientRect().width),
+          footerBottom: Math.round(document.querySelector('footer').getBoundingClientRect().bottom)
         }));
-        await p.screenshot({ path: process.env.SHOTS ? process.env.SHOTS + '/' + f + '-' + scheme + '.png' : '${tmp}/' + f + '-' + scheme + '.png' });
-        out.push({ f, scheme, ...r });
+        const dir = process.env.SHOTS || '${tmp}';
+        await p.screenshot({ path: dir + '/' + f + '-' + width + '-' + scheme + '.png', fullPage: true });
+        await p.keyboard.press('Tab');
+        r.focusOutline = await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+        out.push({ f, width, scheme, ...r });
       }
       await b.close();
       console.log(JSON.stringify(out));
     })();`;
-  const env = { PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers', HOME: tmp, TMPDIR: tmp, PATH: process.env.PATH, NODE_PATH: process.env.NODE_PATH || '', ...(process.env.SHOTS ? { SHOTS: process.env.SHOTS } : {}) };
+  const env = { PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers', HOME: tmp, TMPDIR: tmp, PATH: process.env.PATH, ...(process.env.SHOTS ? { SHOTS: process.env.SHOTS } : {}) };
   const r = spawnSync(process.execPath, ['-e', script], { cwd: tmp, env, encoding: 'utf8' });
   assert.strictEqual(r.status, 0, r.stderr);
+  const bgOf = { light: lightBg(), dark: darkBg() };
   for (const x of JSON.parse(r.stdout)) {
-    assert.ok(!x.overflow, 'horizontal scroll ' + x.f + ' ' + x.scheme);
-    for (const [w, h] of x.links) assert.ok(h >= 44 && w >= 44, `target ${w}x${h} on ${x.f} ${x.scheme}`);
-    assert.strictEqual(x.bg, x.scheme === 'dark' ? 'rgb(17, 17, 17)' : 'rgb(255, 255, 255)');
+    const id = `${x.f} ${x.width} ${x.scheme}`;
+    assert.ok(!x.overflow, 'horizontal scroll ' + id);
+    for (const [w, h] of x.links) assert.ok(h >= 44 && w >= 44, `target ${w}x${h} on ${id}`);
+    assert.strictEqual(x.bg, bgOf[x.scheme], 'bg ' + id);
+    assert.strictEqual(x.focusOutline, 'solid', 'focus ring ' + id);
+    for (const d of x.deco) assert.match(d, /underline\|[^n]/, 'custom underline ' + id);
+    if (x.width === 1280) assert.ok(x.contentWidth >= 640 && x.height >= 700, 'content fills desktop: ' + id + ' ' + x.contentWidth + 'x' + x.height);
   }
 });
+function rgb(hex) { const c = hex.replace('#', '').match(/../g).map((h) => parseInt(h, 16)); return `rgb(${c.join(', ')})`; }
+function lightBg() { return rgb(light.bg); }
+function darkBg() { return rgb(dark.bg); }
