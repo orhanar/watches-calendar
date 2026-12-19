@@ -26,6 +26,7 @@ Every path from `git ls-files`, with a verdict. Owner row 268: every file that m
 | docs/evidence/privacy-360-dark.png | full-page screenshot evidence for WC-012 (360px, dark); an image, it states no requirement of the product |
 | docs/evidence/privacy-1280-light.png | full-page screenshot evidence for WC-012 (1280px, light); an image, it states no requirement of the product |
 | docs/evidence/privacy-1280-dark.png | full-page screenshot evidence for WC-012 (1280px, dark); an image, it states no requirement of the product |
+| favicon.svg | the site icon, the app mark as an SVG; it states no requirement of the product |
 | site.css | the one shared stylesheet of both pages (tokens, links, layout); it styles the promises, states none |
 | test/pages.test.js | the page checks for WC-001, WC-003, WC-010, WC-011 and WC-012; it enforces rows, does not state them |
 | test/ledger.test.js | the self-check; it enforces rows, does not state them |

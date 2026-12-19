@@ -90,7 +90,8 @@ test('WC-012 shared header with home wordmark, shared footer with Privacy, illus
   }
   assert.match(home, /<svg[^>]*class="watch"[^>]*aria-hidden="true"/);
   assert.match(home, /class="hero card"/);
-  assert.strictEqual((home.replace(/<head>[\s\S]*?<\/head>/, '').replace(/<header[\s\S]*?<\/header>/, '').match(/Watches Calendar/g) || []).length, 0, 'app name is said once, in the header wordmark');
+  assert.match(home, /<h1>Watches Calendar for Apple Watch<\/h1>/);
+  assert.match(home, /<p class="lead">A personal Apple Watch app that shows and edits its owner's own Google Calendar\.<\/p>/);
 });
 
 
@@ -115,12 +116,34 @@ test('WC-012 privacy copy (parenthetical is one unbreakable unit): contact is a 
   assert.ok(!/Google sign-in screen of the app/.test(priv), 'contact must not point at app UI');
   for (const t of ["Your calendar events (read and write)", "The list of your calendars (read only)", "Your calendar's time zone (read only)"]) assert.ok(priv.replace(/<span[^>]*>|<\/span>/g, '').includes('<b>' + t + '</b>'), t);
   assert.ok(!/::before/.test(css), 'no pseudo-element bullets');
-  assert.match(css, /\.scopes li, \.facts li \{[^}]*border-left:\s*4px solid var\(--accent\)/);
+  assert.ok(!/border-left:\s*4px/.test(css), 'bar must not follow the corner curve');
+  assert.match(css, /\.scopes li \{[^}]*linear-gradient\(var\(--accent\), var\(--accent\)\)[^}]*no-repeat/);
+  assert.ok(!/\.scopes li \{ \}/.test(css) && !/margin-bottom:\s*-10px/.test(css), 'no empty rule, no negative-margin hack');
   assert.match(priv, /<p class="note">Use of information received from Google APIs/);
   assert.match(css, /\.access\s*\{[^}]*white-space:\s*nowrap/);
-  assert.match(css, /\.facts li p:last-child\s*\{\s*margin:\s*0/);
   assert.match(css, /\.prose\s*\{[^}]*max-width:\s*42rem/);
   assert.match(css, /a\[aria-current="page"\]\s*\{[^}]*font-weight:\s*700/);
+});
+
+test('WC-012 round 3 (home): short h1, lead, strap token 1.7-2.2:1, distinct rim, small watch on phones, SVG favicon from the mark', () => {
+  for (const [n, set] of [['light', light], ['dark', dark]]) {
+    assert.ok(set.strap, n + ' strap token');
+    const q = ratio(set.strap, set.surface); assert.ok(q >= 1.7 && q <= 2.2, `${n} strap ${q.toFixed(2)}`);
+  }
+  assert.notStrictEqual(light.rim, light.bezel, 'light rim equals bezel');
+  assert.match(css, /\.w-strap\s*\{[^}]*var\(--strap\)/);
+  assert.match(css, /\.watch\s*\{[^}]*max-width:\s*160px/);
+  for (const s of [home, priv]) assert.match(s, /<link rel="icon" type="image\/svg\+xml" href="favicon\.svg">/);
+  const fav = read('favicon.svg');
+  assert.match(fav, /#4285f4/i); assert.match(fav, /#ffffff/i); assert.match(fav, /<svg[^>]*viewBox="0 0 32 32"/);
+});
+test('WC-012 round 3 (privacy): lighter paragraphs with bold leads, keychain wording, title, contact note, centred column', () => {
+  assert.match(priv, /<title>Privacy policy · Watches Calendar<\/title>/);
+  for (const lead of ['Stored on your Watch', 'Never shared', 'Turn it off']) assert.match(priv, new RegExp('<p><b>' + lead + '\\.</b>'));
+  assert.ok(!/class="facts"/.test(priv), 'facts are no longer cards');
+  assert.match(priv, /Please don't put personal details in a public issue\./);
+  assert.match(css, /body\.narrow\s+\.wrap[^{]*\{[^}]*max-width:\s*calc\(42rem \+ 32px\)/);
+  assert.match(priv, /<body class="narrow">/);
 });
 
 const scopesDoc = [...read('docs/oauth-verification.md').matchAll(/https:\/\/www\.googleapis\.com\/auth\/([a-z.]+)/g)].map((m) => m[1]);
@@ -138,7 +161,7 @@ test('WC-009 privacy page keeps the Limited Use sentence word for word, dates it
   assert.match(priv, /Contact/);
   assert.strictEqual((priv.match(/only by its owner|owner-only|only its owner/gi) || []).length, 1);
   assert.match(priv, /<a [^>]*href="https:\/\/myaccount\.google\.com\/permissions"[^>]*>Google Account permissions<\/a>/);
-  assert.match(priv, /Google Calendar/); assert.match(priv, /stored securely on the Watch/);
+  assert.match(priv, /Google Calendar/); assert.match(priv, /stored in the Watch's Keychain/); assert.ok(!/stored securely/.test(priv));
 });
 
 test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal scroll, links >= 44px, content fills the viewport, tokens applied', () => {
@@ -160,6 +183,10 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
           deco: [...document.querySelectorAll('a:not(.brand)')].map((a) => getComputedStyle(a).textDecorationLine + '|' + getComputedStyle(a).textUnderlineOffset),
           contentWidth: Math.round(document.querySelector('main').getBoundingClientRect().width),
           footerBottom: Math.round(document.querySelector('footer').getBoundingClientRect().bottom),
+          watchW: document.querySelector('.watch') ? Math.round(document.querySelector('.watch').getBoundingClientRect().width) : 0,
+          heroGap: document.querySelector('.hero') ? Math.round(document.querySelector('.hero').getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom) : 0,
+          brandLeft: Math.round(document.querySelector('.brand').getBoundingClientRect().left),
+          proseLeft: Math.round((document.querySelector('.prose') || document.querySelector('main')).getBoundingClientRect().left),
           markFill: getComputedStyle(document.querySelector('.brand .mark-bg')).fill + '/' + getComputedStyle(document.querySelector('.brand .mark-body')).fill,
           proseWidth: Math.round((document.querySelector('.prose') || document.querySelector('main')).getBoundingClientRect().width),
           current: [...document.querySelectorAll('a[aria-current]')].map((a) => getComputedStyle(a).fontWeight),
@@ -188,7 +215,9 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
     assert.strictEqual(x.markFill, 'rgb(66, 133, 244)/rgb(255, 255, 255)', 'mark identical in every theme ' + id);
     for (const [t, b] of x.liGaps) assert.ok(Math.abs(t - b) <= 2, `card padding top ${t} vs bottom ${b} on ${id}`);
     for (const w of x.current) assert.strictEqual(w, '700', 'current page link visible ' + id);
-    if (x.f === 'privacy' && x.width === 1280) assert.ok(x.proseWidth <= 672, 'measure ' + x.proseWidth);
+    if (x.f === 'privacy' && x.width === 1280) { assert.ok(x.proseWidth <= 672, 'measure ' + x.proseWidth); assert.ok(Math.abs(x.brandLeft - x.proseLeft) <= 10, `header and column align ${x.brandLeft} vs ${x.proseLeft}`); assert.ok(Math.abs(x.proseLeft - (1280 - x.proseWidth) / 2) <= 20, 'column centred'); }
+    if (x.f === 'index' && x.width === 360) assert.ok(x.watchW <= 160, 'watch on phone ' + x.watchW);
+    if (x.f === 'index' && x.width === 1280) assert.ok(x.heroGap <= 72, 'hero top-aligned, gap ' + x.heroGap);
     if (x.width === 1280) assert.ok(x.contentWidth >= 640 && x.height >= 700, 'content fills desktop: ' + id + ' ' + x.contentWidth + 'x' + x.height);
   }
 });
