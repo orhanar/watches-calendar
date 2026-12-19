@@ -168,6 +168,14 @@ test('WC-012 round 5: home tiles link to privacy anchors, labelled, hover accent
   assert.match(css, /scroll-margin-top/);
 });
 
+test('WC-012 round 6: tile focus ring inside the clip, desktop hover keeps the card colour, CSS chevron (no glyph), :target card shows', () => {
+  assert.match(css, /\.reads a\.tile:focus-visible\s*\{[^}]*outline-offset:\s*-3px/);
+  assert.match(css, /@media[^{]*\{[\s\S]*a\.tile:hover\s*\{[^}]*background:\s*var\(--surface\)/);
+  assert.match(css, /a\.tile::after\s*\{[^}]*border-right:[^}]*border-top:[^}]*rotate\(45deg\)/);
+  assert.match(css, /\.scopes li:target\s*\{[^}]*border-color:\s*var\(--accent\)[^}]*box-shadow:\s*0 0 0 1px var\(--accent\)/);
+  assert.ok(!/<a class="tile"[^>]*>[^<]*(&gt;|>|›|»)\s*<\/a>/.test(home.replace(/<b>[^<]*<\/b>/g, '')), 'chevron must not be a text glyph');
+});
+
 const scopesDoc = [...read('docs/oauth-verification.md').matchAll(/https:\/\/www\.googleapis\.com\/auth\/([a-z.]+)/g)].map((m) => m[1]);
 test('WC-009 privacy page lists exactly the scopes in docs/oauth-verification.md, with the right access word', () => {
   const docSet = [...new Set(scopesDoc)].sort();
@@ -221,6 +229,20 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
           current: [...document.querySelectorAll('a[aria-current]')].map((a) => getComputedStyle(a).fontWeight),
           liGaps: [...document.querySelectorAll('.facts li, .scopes li')].map((li) => { const r = li.getBoundingClientRect(); const g = document.createRange(); g.selectNodeContents(li); const c = g.getBoundingClientRect(); const a = li.querySelector('a'); const bottom = a ? a.getBoundingClientRect().top + 34 : c.bottom; return [Math.round(c.top - r.top), Math.round(r.bottom - (a ? bottom : c.bottom))]; })
         }));
+        if (f === 'index') {
+          await p.focus('.tile');
+          await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Tab');
+          r.tileFocus = await p.evaluate(() => { const cs = getComputedStyle(document.querySelector('.tile:focus-visible') || document.querySelector('.tile')); return { style: cs.outlineStyle, reach: parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset) }; });
+          await p.mouse.move(0, 0); await p.hover('.tile');
+          r.tileHover = await p.evaluate(() => getComputedStyle(document.querySelector('.tile:hover')).backgroundColor);
+          r.surface = await p.evaluate(() => getComputedStyle(document.querySelector('.hero')).backgroundColor);
+          r.chev = await p.evaluate(() => { const q = getComputedStyle(document.querySelector('.tile'), '::after'); return { content: q.content, w: q.width, borderTop: q.borderTopStyle }; });
+          await p.mouse.move(0, 0); await p.evaluate(() => document.activeElement.blur());
+        }
+        if (f === 'privacy') {
+          await p.goto('file://${root}/privacy.html#events');
+          r.target = await p.evaluate(() => { const cs = getComputedStyle(document.getElementById('events')); return { border: cs.borderTopColor, shadow: cs.boxShadow }; });
+        }
         const dir = process.env.SHOTS || '${tmp}';
         await p.screenshot({ path: dir + '/' + f + '-' + width + '-' + scheme + '.png', fullPage: true });
         await p.keyboard.press('Tab');
@@ -242,6 +264,13 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
     assert.strictEqual(x.focusOutline, 'solid', 'focus ring ' + id);
     for (const d of x.deco) assert.match(d, /underline\|[^n]/, 'custom underline ' + id);
     for (const [name, h, lh] of x.lineGaps) { if (name.startsWith('LI:') || name.startsWith('H1')) continue; assert.ok(Math.abs(h / lh - Math.round(h / lh)) < 0.02, `line boxes stretched in ${name}: ${h} vs line-height ${lh} on ${id}`); }
+    if (x.f === 'index') {
+      assert.strictEqual(x.tileFocus.style, 'solid', 'tile focus ring ' + id);
+      assert.ok(x.tileFocus.reach <= 0.01, 'tile focus ring reaches outside its box (clipped by the merged card) ' + x.tileFocus.reach + ' ' + id);
+      if (x.width === 1280) assert.strictEqual(x.tileHover, x.surface, 'hover keeps the card colour ' + id);
+      assert.ok(x.chev.content !== 'none' && x.chev.borderTop === 'solid', 'CSS chevron ' + id);
+    }
+    if (x.f === 'privacy') { assert.strictEqual(x.target.border, rgb(x.scheme === 'dark' ? dark.accent : light.accent), 'target border ' + id); assert.notStrictEqual(x.target.shadow, 'none', 'target shadow ' + id); }
     assert.ok(x.lineProbe.every(Boolean), 'every line box of a wrapped link is clickable ' + id);
     if (x.reads) { if (x.width === 360) { assert.ok(x.reads.ulBorder >= 1 && x.reads.tileBorder === 0, 'merged card on phones'); assert.ok(new Set(x.reads.rows).size === 3, 'three stacked rows'); } else { assert.strictEqual(x.reads.ulBorder, 0); assert.ok(x.reads.tileBorder >= 1, 'separate tiles on desktop'); assert.strictEqual(new Set(x.reads.rows).size, 1, 'one row of tiles'); } }
     assert.strictEqual(x.h1wrap, 'balance', 'h1 balanced ' + id);
