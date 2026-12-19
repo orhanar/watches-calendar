@@ -14,7 +14,8 @@ const home = read('index.html');
 const priv = read('privacy.html');
 
 test('WC-001 home page states the personal-app sentence', () => {
-  assert.match(home, /A personal Apple Watch app that shows and edits its owner's own Google Calendar\./);
+  assert.match(home, /<h1>Watches Calendar for Apple Watch<\/h1>/);
+  assert.match(home, /A personal app that shows and edits its owner's own Google Calendar\./);
   assert.match(home, /not sold, listed in any store or offered to anyone else/);
 });
 test('WC-003 home page links to privacy.html and the target exists', () => {
@@ -91,7 +92,7 @@ test('WC-012 shared header with home wordmark, shared footer with Privacy, illus
   assert.match(home, /<svg[^>]*class="watch"[^>]*aria-hidden="true"/);
   assert.match(home, /class="hero card"/);
   assert.match(home, /<h1>Watches Calendar for Apple Watch<\/h1>/);
-  assert.match(home, /<p class="lead">A personal Apple Watch app that shows and edits its owner's own Google Calendar\.<\/p>/);
+  assert.match(home, /<p class="lead">A personal app that shows and edits its owner's own Google Calendar\.<\/p>/);
 });
 
 
@@ -146,6 +147,15 @@ test('WC-012 round 3 (privacy): lighter paragraphs with bold leads, keychain wor
   assert.match(priv, /<body class="narrow">/);
 });
 
+test('WC-012 round 4: balanced h1, "What it reads" row on home, inline links with pseudo-element hit area', () => {
+  assert.match(css, /h1\s*\{[^}]*text-wrap:\s*balance/);
+  assert.match(home, /<ul class="reads">(\s*<li><b>[^<]+<\/b>[^<]+<\/li>){3}\s*<\/ul>/);
+  assert.ok(!/Apple Watch app/.test(home.replace(/<title>[\s\S]*?<\/title>/, '')), 'lead must not repeat Apple Watch');
+  assert.match(css, /p a\s*\{[^}]*display:\s*inline;/);
+  assert.match(css, /p a::after\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*-13px -8px/);
+  assert.match(css, /p a\s*\{[^}]*position:\s*relative/);
+});
+
 const scopesDoc = [...read('docs/oauth-verification.md').matchAll(/https:\/\/www\.googleapis\.com\/auth\/([a-z.]+)/g)].map((m) => m[1]);
 test('WC-009 privacy page lists exactly the scopes in docs/oauth-verification.md, with the right access word', () => {
   const docSet = [...new Set(scopesDoc)].sort();
@@ -160,7 +170,9 @@ test('WC-009 privacy page keeps the Limited Use sentence word for word, dates it
   assert.match(priv, /Last updated 19 December 2026/);
   assert.match(priv, /Contact/);
   assert.strictEqual((priv.match(/only by its owner|owner-only|only its owner/gi) || []).length, 1);
-  assert.match(priv, /<a [^>]*href="https:\/\/myaccount\.google\.com\/permissions"[^>]*>Google Account permissions<\/a>/);
+  assert.match(priv, /<a [^>]*href="https:\/\/myaccount\.google\.com\/permissions"[^>]*>removing its access in your Google account<\/a>/);
+  assert.ok(!/>Google Account permissions</.test(priv), 'no standalone permissions link');
+  assert.ok((priv.replace(/<p class="note">[\s\S]*?<\/p>/, '').replace(/<title>[\s\S]*?<\/title>/, '').match(/Google/g) || []).length <= 4, 'too many Google mentions');
   assert.match(priv, /Google Calendar/); assert.match(priv, /stored in the Watch's Keychain/); assert.ok(!/stored securely/.test(priv));
 });
 
@@ -178,7 +190,10 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
         const r = await p.evaluate(() => ({
           overflow: document.documentElement.scrollWidth > window.innerWidth,
           height: document.documentElement.scrollHeight,
-          links: [...document.querySelectorAll('a')].map((a) => { const r = a.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }),
+          links: [...document.querySelectorAll('a')].map((a) => { const r = a.getBoundingClientRect(); const q = getComputedStyle(a, '::after'); const inline = a.closest('p') !== null; const ext = inline ? Math.abs(parseFloat(q.top)) + Math.abs(parseFloat(q.bottom)) : 0; const extW = inline ? Math.abs(parseFloat(q.left)) + Math.abs(parseFloat(q.right)) : 0; return [Math.round(r.width + extW), Math.round(r.height + ext)]; }),
+          lineGaps: [...document.querySelectorAll('main p, main li, main h1')].map((e) => { const cs = getComputedStyle(e); const lh = parseFloat(cs.lineHeight); const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom); const h = e.getBoundingClientRect().height - pad - (cs.display === 'list-item' ? 0 : 0); return [e.tagName + ':' + e.textContent.slice(0, 24), Math.round(h * 100) / 100, lh]; }),
+          band: (() => { const m = document.querySelector('main'); const last = m.lastElementChild.getBoundingClientRect().bottom; return Math.round(document.querySelector('footer').getBoundingClientRect().top - last); })(),
+          h1wrap: getComputedStyle(document.querySelector('h1')).textWrapStyle,
           bg: getComputedStyle(document.body).backgroundColor,
           deco: [...document.querySelectorAll('a:not(.brand)')].map((a) => getComputedStyle(a).textDecorationLine + '|' + getComputedStyle(a).textUnderlineOffset),
           contentWidth: Math.round(document.querySelector('main').getBoundingClientRect().width),
@@ -212,6 +227,9 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
     assert.strictEqual(x.bg, bgOf[x.scheme], 'bg ' + id);
     assert.strictEqual(x.focusOutline, 'solid', 'focus ring ' + id);
     for (const d of x.deco) assert.match(d, /underline\|[^n]/, 'custom underline ' + id);
+    for (const [name, h, lh] of x.lineGaps) { if (name.startsWith('LI:') || name.startsWith('H1')) continue; assert.ok(Math.abs(h / lh - Math.round(h / lh)) < 0.02, `line boxes stretched in ${name}: ${h} vs line-height ${lh} on ${id}`); }
+    assert.strictEqual(x.h1wrap, 'balance', 'h1 balanced ' + id);
+    if (x.f === 'index' && x.width === 1280) assert.ok(x.band <= 110, 'empty band under content, including the 48px page padding: ' + x.band);
     assert.strictEqual(x.markFill, 'rgb(66, 133, 244)/rgb(255, 255, 255)', 'mark identical in every theme ' + id);
     for (const [t, b] of x.liGaps) assert.ok(Math.abs(t - b) <= 2, `card padding top ${t} vs bottom ${b} on ${id}`);
     for (const w of x.current) assert.strictEqual(w, '700', 'current page link visible ' + id);
