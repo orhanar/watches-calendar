@@ -149,18 +149,30 @@ test('WC-012 round 3 (privacy): lighter paragraphs with bold leads, keychain wor
 
 test('WC-012 round 4: balanced h1, "What it reads" row on home, inline links with pseudo-element hit area', () => {
   assert.match(css, /h1\s*\{[^}]*text-wrap:\s*balance/);
-  assert.match(home, /<ul class="reads">(\s*<li><b>[^<]+<\/b>[^<]+<\/li>){3}\s*<\/ul>/);
+  assert.match(home, /<ul class="reads">(\s*<li><a class="tile" [^>]*><b>[^<]+<\/b>[^<]+<\/a><\/li>){3}\s*<\/ul>/);
   assert.ok(!/Apple Watch app/.test(home.replace(/<title>[\s\S]*?<\/title>/, '')), 'lead must not repeat Apple Watch');
-  assert.match(css, /p a\s*\{[^}]*display:\s*inline;/);
-  assert.match(css, /p a::after\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*-13px -8px/);
-  assert.match(css, /p a\s*\{[^}]*position:\s*relative/);
+  assert.match(css, /p a\s*\{[^}]*display:\s*inline-block;/);
+  assert.match(css, /p a\s*\{[^}]*white-space:\s*nowrap/);
+  assert.match(css, /p a\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*1/);
+  assert.ok(!/p a::after/.test(css), 'no pseudo-element hit area: it only covers the last line box');
+  assert.match(css, /p a\s*\{[^}]*padding:\s*12px 0[^}]*margin:\s*-12px 0/);
+});
+
+test('WC-012 round 5: home tiles link to privacy anchors, labelled, hover accent, merged card on phones', () => {
+  assert.match(home, /<p class="muted label">What it asks Google for<\/p>/);
+  for (const [id, label] of [['events', 'Your events'], ['calendars', 'Your calendars'], ['timezone', 'Your time zone']]) {
+    assert.match(home, new RegExp('<a class="tile" href="privacy\\.html#' + id + '"><b>' + label + '</b>'));
+    assert.match(priv, new RegExp('<li id="' + id + '" data-scope="'));
+  }
+  assert.match(css, /\.tile:hover\s*\{[^}]*border-color:\s*var\(--accent\)/);
+  assert.match(css, /scroll-margin-top/);
 });
 
 const scopesDoc = [...read('docs/oauth-verification.md').matchAll(/https:\/\/www\.googleapis\.com\/auth\/([a-z.]+)/g)].map((m) => m[1]);
 test('WC-009 privacy page lists exactly the scopes in docs/oauth-verification.md, with the right access word', () => {
   const docSet = [...new Set(scopesDoc)].sort();
   assert.ok(docSet.length === 3, 'doc should name 3 scopes, got ' + docSet);
-  const items = [...priv.matchAll(/<li data-scope="([a-z.]+)">([\s\S]*?)<\/li>/g)];
+  const items = [...priv.matchAll(/<li id="[a-z]+" data-scope="([a-z.]+)">([\s\S]*?)<\/li>/g)];
   assert.deepStrictEqual(items.map((m) => m[1]).sort(), docSet);
   for (const [, scope, text] of items) assert.match(text, scope.endsWith('.readonly') ? /read only/ : /read and write/, scope);
 });
@@ -170,7 +182,7 @@ test('WC-009 privacy page keeps the Limited Use sentence word for word, dates it
   assert.match(priv, /Last updated 19 December 2026/);
   assert.match(priv, /Contact/);
   assert.strictEqual((priv.match(/only by its owner|owner-only|only its owner/gi) || []).length, 1);
-  assert.match(priv, /<a [^>]*href="https:\/\/myaccount\.google\.com\/permissions"[^>]*>removing its access in your Google account<\/a>/);
+  assert.match(priv, /<a [^>]*href="https:\/\/myaccount\.google\.com\/permissions"[^>]*>Google account<\/a>/);
   assert.ok(!/>Google Account permissions</.test(priv), 'no standalone permissions link');
   assert.ok((priv.replace(/<p class="note">[\s\S]*?<\/p>/, '').replace(/<title>[\s\S]*?<\/title>/, '').match(/Google/g) || []).length <= 4, 'too many Google mentions');
   assert.match(priv, /Google Calendar/); assert.match(priv, /stored in the Watch's Keychain/); assert.ok(!/stored securely/.test(priv));
@@ -190,12 +202,14 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
         const r = await p.evaluate(() => ({
           overflow: document.documentElement.scrollWidth > window.innerWidth,
           height: document.documentElement.scrollHeight,
-          links: [...document.querySelectorAll('a')].map((a) => { const r = a.getBoundingClientRect(); const q = getComputedStyle(a, '::after'); const inline = a.closest('p') !== null; const ext = inline ? Math.abs(parseFloat(q.top)) + Math.abs(parseFloat(q.bottom)) : 0; const extW = inline ? Math.abs(parseFloat(q.left)) + Math.abs(parseFloat(q.right)) : 0; return [Math.round(r.width + extW), Math.round(r.height + ext)]; }),
+          links: [...document.querySelectorAll('a')].map((a) => { const inline = a.closest('p') !== null; if (!inline) { const r = a.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; } const fr = [...a.getClientRects()]; return [999, Math.round(Math.min(...fr.map((r) => r.height)))]; }),
+          lineProbe: [...document.querySelectorAll('p a')].map((a) => { a.scrollIntoView({ block: 'center' }); return [...a.getClientRects()].every((r) => { const cx = r.left + r.width / 2; return [r.top + 2, r.bottom - 2].every((y) => { const el = document.elementFromPoint(cx, y); return el && el.closest('a') === a; }); }); }),
+          reads: (() => { const u = document.querySelector('.reads'); if (!u) return null; const cs = getComputedStyle(u); const t = u.querySelector('.tile'); if (!t) return { ulBorder: -1, tileBorder: -1, tileDeco: '', rows: [] }; return { ulBorder: parseFloat(cs.borderTopWidth), tileBorder: parseFloat(getComputedStyle(t).borderTopWidth), tileDeco: getComputedStyle(t).textDecorationLine, rows: [...u.querySelectorAll('.tile')].map((e) => Math.round(e.getBoundingClientRect().top)) }; })(),
           lineGaps: [...document.querySelectorAll('main p, main li, main h1')].map((e) => { const cs = getComputedStyle(e); const lh = parseFloat(cs.lineHeight); const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom); const h = e.getBoundingClientRect().height - pad - (cs.display === 'list-item' ? 0 : 0); return [e.tagName + ':' + e.textContent.slice(0, 24), Math.round(h * 100) / 100, lh]; }),
           band: (() => { const m = document.querySelector('main'); const last = m.lastElementChild.getBoundingClientRect().bottom; return Math.round(document.querySelector('footer').getBoundingClientRect().top - last); })(),
           h1wrap: getComputedStyle(document.querySelector('h1')).textWrapStyle,
           bg: getComputedStyle(document.body).backgroundColor,
-          deco: [...document.querySelectorAll('a:not(.brand)')].map((a) => getComputedStyle(a).textDecorationLine + '|' + getComputedStyle(a).textUnderlineOffset),
+          deco: [...document.querySelectorAll('a:not(.brand):not(.tile)')].map((a) => getComputedStyle(a).textDecorationLine + '|' + getComputedStyle(a).textUnderlineOffset),
           contentWidth: Math.round(document.querySelector('main').getBoundingClientRect().width),
           footerBottom: Math.round(document.querySelector('footer').getBoundingClientRect().bottom),
           watchW: document.querySelector('.watch') ? Math.round(document.querySelector('.watch').getBoundingClientRect().width) : 0,
@@ -228,6 +242,8 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
     assert.strictEqual(x.focusOutline, 'solid', 'focus ring ' + id);
     for (const d of x.deco) assert.match(d, /underline\|[^n]/, 'custom underline ' + id);
     for (const [name, h, lh] of x.lineGaps) { if (name.startsWith('LI:') || name.startsWith('H1')) continue; assert.ok(Math.abs(h / lh - Math.round(h / lh)) < 0.02, `line boxes stretched in ${name}: ${h} vs line-height ${lh} on ${id}`); }
+    assert.ok(x.lineProbe.every(Boolean), 'every line box of a wrapped link is clickable ' + id);
+    if (x.reads) { if (x.width === 360) { assert.ok(x.reads.ulBorder >= 1 && x.reads.tileBorder === 0, 'merged card on phones'); assert.ok(new Set(x.reads.rows).size === 3, 'three stacked rows'); } else { assert.strictEqual(x.reads.ulBorder, 0); assert.ok(x.reads.tileBorder >= 1, 'separate tiles on desktop'); assert.strictEqual(new Set(x.reads.rows).size, 1, 'one row of tiles'); } }
     assert.strictEqual(x.h1wrap, 'balance', 'h1 balanced ' + id);
     if (x.f === 'index' && x.width === 1280) assert.ok(x.band <= 110, 'empty band under content, including the 48px page padding: ' + x.band);
     assert.strictEqual(x.markFill, 'rgb(66, 133, 244)/rgb(255, 255, 255)', 'mark identical in every theme ' + id);
