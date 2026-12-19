@@ -13,6 +13,9 @@ Every path from `git ls-files`, with a verdict. Owner row 268: every file that m
 |---|---|
 | .planning/REQUIREMENTS.md | the ledger itself |
 | .planning/REQUIREMENTS-SOURCES.md | this index |
+| CLAUDE.md | working instructions for sessions and agents in this repo; its rules are owner standing orders recorded in Project Gates (ENFORCEMENT-TABLE, REL-14) and none is a requirement of the home page or privacy policy |
+| LICENSE | the all-rights-reserved licence text; it states no requirement of the product |
+| docs/vision/README.md | a pointer only: says where the owner's vision lives and that no standalone vision file is written yet; it reproduces nothing and states no requirement |
 | test/ledger.test.js | the self-check; it enforces rows, does not state them |
 
 ## Excluded (generated, vendored or third-party)
