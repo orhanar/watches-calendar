@@ -43,7 +43,7 @@ const lum = (hex) => {
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
 test('WC-012 one token set: bg, surface, text, muted, accent in light and dark, dark has its own surface and accent', () => {
-  for (const set of [light, dark]) for (const k of ['bg', 'surface', 'text', 'muted', 'accent', 'accent-ink', 'line', 'bezel']) assert.ok(set[k], 'token missing: ' + k);
+  for (const set of [light, dark]) for (const k of ['bg', 'surface', 'text', 'muted', 'accent', 'accent-ink', 'line', 'bezel', 'rim', 'screen']) assert.ok(set[k], 'token missing: ' + k);
   assert.notStrictEqual(light.surface, dark.surface);
   assert.notStrictEqual(light['accent-ink'], dark['accent-ink']);
   assert.notStrictEqual(dark['accent-ink'], '#8ab4f8', 'dark accent must not be the browser-default blue');
@@ -93,6 +93,36 @@ test('WC-012 shared header with home wordmark, shared footer with Privacy, illus
   assert.strictEqual((home.replace(/<head>[\s\S]*?<\/head>/, '').replace(/<header[\s\S]*?<\/header>/, '').match(/Watches Calendar/g) || []).length, 0, 'app name is said once, in the header wordmark');
 });
 
+
+test('WC-012 the mark is the app icon in both themes: fixed white-on-#4285F4 tokens, not redefined for dark', () => {
+  assert.strictEqual(light['mark-bg'], '#4285f4');
+  assert.strictEqual(light['mark-fg'], '#ffffff');
+  assert.strictEqual(dark['mark-bg'], undefined, 'mark-bg must not change in dark');
+  assert.strictEqual(dark['mark-fg'], undefined, 'mark-fg must not change in dark');
+  const m = css.match(/\.mark-bg[^}]*\}[\s\S]*?\.mark-cell[^}]*\}/)[0];
+  assert.ok(!/var\(--(surface|accent|bg|text)\)/.test(m), 'mark uses theme tokens');
+});
+test('WC-012 watch illustration: rim >= 3:1 on the card, lit screen differs from the card, in light and dark', () => {
+  for (const [n, set] of [['light', light], ['dark', dark]]) {
+    assert.ok(ratio(set.rim, set.surface) >= 3, `${n} rim on card ${ratio(set.rim, set.surface).toFixed(2)}`);
+    assert.notStrictEqual(set.screen, set.surface, n + ' screen equals card');
+    assert.ok(ratio(set.screen, set.bezel) >= 1.5, n + ' screen against case');
+    assert.ok(ratio(set.text, set.screen) >= 4.5, n + ' text on screen');
+  }
+});
+test('WC-012 privacy copy (parenthetical is one unbreakable unit): contact is a GitHub issues link (no email), scope titles short, bullets are accent rules not squares, Limited Use is a note', () => {
+  assert.match(priv, /<a [^>]*href="https:\/\/github\.com\/orhanar\/watches-calendar\/issues"[^>]*>open an issue on GitHub<\/a>/);
+  assert.ok(!/Google sign-in screen of the app/.test(priv), 'contact must not point at app UI');
+  for (const t of ["Your calendar events (read and write)", "The list of your calendars (read only)", "Your calendar's time zone (read only)"]) assert.ok(priv.replace(/<span[^>]*>|<\/span>/g, '').includes('<b>' + t + '</b>'), t);
+  assert.ok(!/::before/.test(css), 'no pseudo-element bullets');
+  assert.match(css, /\.scopes li, \.facts li \{[^}]*border-left:\s*4px solid var\(--accent\)/);
+  assert.match(priv, /<p class="note">Use of information received from Google APIs/);
+  assert.match(css, /\.access\s*\{[^}]*white-space:\s*nowrap/);
+  assert.match(css, /\.facts li p:last-child\s*\{\s*margin:\s*0/);
+  assert.match(css, /\.prose\s*\{[^}]*max-width:\s*42rem/);
+  assert.match(css, /a\[aria-current="page"\]\s*\{[^}]*font-weight:\s*700/);
+});
+
 const scopesDoc = [...read('docs/oauth-verification.md').matchAll(/https:\/\/www\.googleapis\.com\/auth\/([a-z.]+)/g)].map((m) => m[1]);
 test('WC-009 privacy page lists exactly the scopes in docs/oauth-verification.md, with the right access word', () => {
   const docSet = [...new Set(scopesDoc)].sort();
@@ -129,7 +159,11 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
           bg: getComputedStyle(document.body).backgroundColor,
           deco: [...document.querySelectorAll('a:not(.brand)')].map((a) => getComputedStyle(a).textDecorationLine + '|' + getComputedStyle(a).textUnderlineOffset),
           contentWidth: Math.round(document.querySelector('main').getBoundingClientRect().width),
-          footerBottom: Math.round(document.querySelector('footer').getBoundingClientRect().bottom)
+          footerBottom: Math.round(document.querySelector('footer').getBoundingClientRect().bottom),
+          markFill: getComputedStyle(document.querySelector('.brand .mark-bg')).fill + '/' + getComputedStyle(document.querySelector('.brand .mark-body')).fill,
+          proseWidth: Math.round((document.querySelector('.prose') || document.querySelector('main')).getBoundingClientRect().width),
+          current: [...document.querySelectorAll('a[aria-current]')].map((a) => getComputedStyle(a).fontWeight),
+          liGaps: [...document.querySelectorAll('.facts li, .scopes li')].map((li) => { const r = li.getBoundingClientRect(); const g = document.createRange(); g.selectNodeContents(li); const c = g.getBoundingClientRect(); const a = li.querySelector('a'); const bottom = a ? a.getBoundingClientRect().top + 34 : c.bottom; return [Math.round(c.top - r.top), Math.round(r.bottom - (a ? bottom : c.bottom))]; })
         }));
         const dir = process.env.SHOTS || '${tmp}';
         await p.screenshot({ path: dir + '/' + f + '-' + width + '-' + scheme + '.png', fullPage: true });
@@ -151,6 +185,10 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
     assert.strictEqual(x.bg, bgOf[x.scheme], 'bg ' + id);
     assert.strictEqual(x.focusOutline, 'solid', 'focus ring ' + id);
     for (const d of x.deco) assert.match(d, /underline\|[^n]/, 'custom underline ' + id);
+    assert.strictEqual(x.markFill, 'rgb(66, 133, 244)/rgb(255, 255, 255)', 'mark identical in every theme ' + id);
+    for (const [t, b] of x.liGaps) assert.ok(Math.abs(t - b) <= 2, `card padding top ${t} vs bottom ${b} on ${id}`);
+    for (const w of x.current) assert.strictEqual(w, '700', 'current page link visible ' + id);
+    if (x.f === 'privacy' && x.width === 1280) assert.ok(x.proseWidth <= 672, 'measure ' + x.proseWidth);
     if (x.width === 1280) assert.ok(x.contentWidth >= 640 && x.height >= 700, 'content fills desktop: ' + id + ' ' + x.contentWidth + 'x' + x.height);
   }
 });
