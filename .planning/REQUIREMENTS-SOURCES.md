@@ -25,6 +25,10 @@ Every path from `git ls-files`, with a verdict. Owner row 268: every file that m
 | docs/evidence/privacy-360-light.png | full-page screenshot evidence for WC-012 (360px, light); an image, it states no requirement of the product |
 | docs/evidence/privacy-360-dark.png | full-page screenshot evidence for WC-012 (360px, dark); an image, it states no requirement of the product |
 | docs/evidence/privacy-1280-light.png | full-page screenshot evidence for WC-012 (1280px, light); an image, it states no requirement of the product |
+| docs/evidence/privacy-events-360-light.png | full-page screenshot evidence for WC-012 (privacy.html#events, 360px, light, target card highlighted); an image, it states no requirement of the product |
+| docs/evidence/privacy-events-360-dark.png | full-page screenshot evidence for WC-012 (privacy.html#events, 360px, dark, target card highlighted); an image, it states no requirement of the product |
+| docs/evidence/privacy-events-1280-light.png | full-page screenshot evidence for WC-012 (privacy.html#events, 1280px, light, target card highlighted); an image, it states no requirement of the product |
+| docs/evidence/privacy-events-1280-dark.png | full-page screenshot evidence for WC-012 (privacy.html#events, 1280px, dark, target card highlighted); an image, it states no requirement of the product |
 | docs/evidence/privacy-1280-dark.png | full-page screenshot evidence for WC-012 (1280px, dark); an image, it states no requirement of the product |
 | favicon.svg | the site icon, the app mark as an SVG; it states no requirement of the product |
 | site.css | the one shared stylesheet of both pages (tokens, links, layout); it styles the promises, states none |

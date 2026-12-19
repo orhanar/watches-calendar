@@ -99,6 +99,8 @@ a.tile:hover { background: var(--bg); }
 a.tile::after { content: ""; position: absolute; right: 20px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg); }
 a.tile:hover::after { border-color: var(--accent-ink); }
 .reads a.tile:focus-visible { outline-offset: -3px; }
+.reads li:first-child a.tile { border-radius: 16px 16px 0 0; }
+.reads li:last-child a.tile { border-radius: 0 0 16px 16px; }
 .scopes li:target { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .scopes li { scroll-margin-top: 16px; }
 body.narrow .wrap, body.narrow main { max-width: calc(42rem + 32px); }
@@ -113,7 +115,7 @@ footer.site .wrap { min-height: 80px; }
   .watch { max-width: 240px; }
   .reads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; border: 0; background: none; border-radius: 0; overflow: visible; }
   .reads li + li { border-top: 0; }
-  a.tile { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  .reads li a.tile, .reads li:first-child a.tile, .reads li:last-child a.tile { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
   a.tile:hover { border-color: var(--accent); background: var(--surface); }
   h1 { font-size: 40px; line-height: 48px; }
 }

@@ -176,6 +176,15 @@ test('WC-012 round 6: tile focus ring inside the clip, desktop hover keeps the c
   assert.ok(!/<a class="tile"[^>]*>[^<]*(&gt;|>|›|»)\s*<\/a>/.test(home.replace(/<b>[^<]*<\/b>/g, '')), 'chevron must not be a text glyph');
 });
 
+test('WC-012 round 7: end tiles of the merged card are rounded so the focus ring follows it; evidence has the plain and #events privacy shots', () => {
+  assert.match(css, /\.reads li:first-child a\.tile\s*\{[^}]*border-radius:\s*16px 16px 0 0/);
+  assert.match(css, /\.reads li:last-child a\.tile\s*\{[^}]*border-radius:\s*0 0 16px 16px/);
+  const want = [];
+  for (const w of [360, 1280]) for (const sc of ['light', 'dark']) for (const f of ['index', 'privacy', 'privacy-events']) want.push(`${f}-${w}-${sc}.png`);
+  const have = fs.readdirSync(path.join(root, 'docs/evidence')).sort();
+  assert.deepStrictEqual(have, want.sort());
+});
+
 const scopesDoc = [...read('docs/oauth-verification.md').matchAll(/https:\/\/www\.googleapis\.com\/auth\/([a-z.]+)/g)].map((m) => m[1]);
 test('WC-009 privacy page lists exactly the scopes in docs/oauth-verification.md, with the right access word', () => {
   const docSet = [...new Set(scopesDoc)].sort();
@@ -212,7 +221,7 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
           height: document.documentElement.scrollHeight,
           links: [...document.querySelectorAll('a')].map((a) => { const inline = a.closest('p') !== null; if (!inline) { const r = a.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; } const fr = [...a.getClientRects()]; return [999, Math.round(Math.min(...fr.map((r) => r.height)))]; }),
           lineProbe: [...document.querySelectorAll('p a')].map((a) => { a.scrollIntoView({ block: 'center' }); return [...a.getClientRects()].every((r) => { const cx = r.left + r.width / 2; return [r.top + 2, r.bottom - 2].every((y) => { const el = document.elementFromPoint(cx, y); return el && el.closest('a') === a; }); }); }),
-          reads: (() => { const u = document.querySelector('.reads'); if (!u) return null; const cs = getComputedStyle(u); const t = u.querySelector('.tile'); if (!t) return { ulBorder: -1, tileBorder: -1, tileDeco: '', rows: [] }; return { ulBorder: parseFloat(cs.borderTopWidth), tileBorder: parseFloat(getComputedStyle(t).borderTopWidth), tileDeco: getComputedStyle(t).textDecorationLine, rows: [...u.querySelectorAll('.tile')].map((e) => Math.round(e.getBoundingClientRect().top)) }; })(),
+          reads: (() => { const u = document.querySelector('.reads'); if (!u) return null; const cs = getComputedStyle(u); const t = u.querySelector('.tile'); if (!t) return { ulBorder: -1, tileBorder: -1, tileDeco: '', rows: [] }; return { ulBorder: parseFloat(cs.borderTopWidth), tileBorder: parseFloat(getComputedStyle(t).borderTopWidth), tileDeco: getComputedStyle(t).textDecorationLine, radii: [...u.querySelectorAll('.tile')].map((e) => getComputedStyle(e).borderRadius), rows: [...u.querySelectorAll('.tile')].map((e) => Math.round(e.getBoundingClientRect().top)) }; })(),
           lineGaps: [...document.querySelectorAll('main p, main li, main h1')].map((e) => { const cs = getComputedStyle(e); const lh = parseFloat(cs.lineHeight); const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom); const h = e.getBoundingClientRect().height - pad - (cs.display === 'list-item' ? 0 : 0); return [e.tagName + ':' + e.textContent.slice(0, 24), Math.round(h * 100) / 100, lh]; }),
           band: (() => { const m = document.querySelector('main'); const last = m.lastElementChild.getBoundingClientRect().bottom; return Math.round(document.querySelector('footer').getBoundingClientRect().top - last); })(),
           h1wrap: getComputedStyle(document.querySelector('h1')).textWrapStyle,
@@ -239,12 +248,14 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
           r.chev = await p.evaluate(() => { const q = getComputedStyle(document.querySelector('.tile'), '::after'); return { content: q.content, w: q.width, borderTop: q.borderTopStyle }; });
           await p.mouse.move(0, 0); await p.evaluate(() => document.activeElement.blur());
         }
+        const dir = process.env.SHOTS || '${tmp}';
+        await p.screenshot({ path: dir + '/' + f + '-' + width + '-' + scheme + '.png', fullPage: true });
         if (f === 'privacy') {
           await p.goto('file://${root}/privacy.html#events');
           r.target = await p.evaluate(() => { const cs = getComputedStyle(document.getElementById('events')); return { border: cs.borderTopColor, shadow: cs.boxShadow }; });
+          await p.screenshot({ path: dir + '/privacy-events-' + width + '-' + scheme + '.png', fullPage: true });
         }
-        const dir = process.env.SHOTS || '${tmp}';
-        await p.screenshot({ path: dir + '/' + f + '-' + width + '-' + scheme + '.png', fullPage: true });
+
         await p.keyboard.press('Tab');
         r.focusOutline = await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
         out.push({ f, width, scheme, ...r });
@@ -272,7 +283,7 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
     }
     if (x.f === 'privacy') { assert.strictEqual(x.target.border, rgb(x.scheme === 'dark' ? dark.accent : light.accent), 'target border ' + id); assert.notStrictEqual(x.target.shadow, 'none', 'target shadow ' + id); }
     assert.ok(x.lineProbe.every(Boolean), 'every line box of a wrapped link is clickable ' + id);
-    if (x.reads) { if (x.width === 360) { assert.ok(x.reads.ulBorder >= 1 && x.reads.tileBorder === 0, 'merged card on phones'); assert.ok(new Set(x.reads.rows).size === 3, 'three stacked rows'); } else { assert.strictEqual(x.reads.ulBorder, 0); assert.ok(x.reads.tileBorder >= 1, 'separate tiles on desktop'); assert.strictEqual(new Set(x.reads.rows).size, 1, 'one row of tiles'); } }
+    if (x.reads) { if (x.width === 360) { assert.ok(x.reads.ulBorder >= 1 && x.reads.tileBorder === 0, 'merged card on phones'); assert.ok(new Set(x.reads.rows).size === 3, 'three stacked rows'); assert.deepStrictEqual(x.reads.radii, ['16px 16px 0px 0px', '0px', '0px 0px 16px 16px'], 'end tiles follow the card corners'); } else { assert.strictEqual(x.reads.ulBorder, 0); assert.ok(x.reads.tileBorder >= 1, 'separate tiles on desktop'); assert.deepStrictEqual(x.reads.radii, ['16px', '16px', '16px'], 'desktop tiles fully rounded'); assert.strictEqual(new Set(x.reads.rows).size, 1, 'one row of tiles'); } }
     assert.strictEqual(x.h1wrap, 'balance', 'h1 balanced ' + id);
     if (x.f === 'index' && x.width === 1280) assert.ok(x.band <= 110, 'empty band under content, including the 48px page padding: ' + x.band);
     assert.strictEqual(x.markFill, 'rgb(66, 133, 244)/rgb(255, 255, 255)', 'mark identical in every theme ' + id);
