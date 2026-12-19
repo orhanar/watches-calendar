@@ -23,3 +23,6 @@ Use of information received from Google APIs adheres to the Google API Services 
 
 ## Links
 Home page and privacy policy: the GitHub Pages URLs of index.html and privacy.html.
+
+## Before publishing (walk check, owed to the owner)
+- [ ] Confirm the Google consent screen shows the user support email. privacy.html says "The support address is on the Google sign-in screen of the app", which is true only if it does. If the owner wants a different contact, that is the owner's decision.
