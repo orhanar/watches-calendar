@@ -14,6 +14,8 @@ Every path from `git ls-files`, with a verdict. Owner row 268: every file that m
 | .planning/REQUIREMENTS.md | the ledger itself |
 | .planning/REQUIREMENTS-SOURCES.md | this index |
 | CLAUDE.md | working instructions for sessions and agents in this repo; its rules are owner standing orders recorded in Project Gates (ENFORCEMENT-TABLE, REL-14) and none is a requirement of the home page or privacy policy |
+| .planning/BRANCH-CONSOLIDATION-2026-12-23.md | what each unmerged branch held on 2026-12-23; a record, it states no requirement of the product |
+| scripts/cloud-test.sh | code: runs every check a cloud session can run; its rule is in CLAUDE.md |
 | LICENSE | the all-rights-reserved licence text; it states no requirement of the product |
 | docs/vision/README.md | a pointer only: says where the owner's vision lives and that no standalone vision file is written yet; it reproduces nothing and states no requirement |
 | docs/release-checklist.md | owner checklist draft for WC-002; it points at the ledger row and states no new requirement of the product |

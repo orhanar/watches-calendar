@@ -17,3 +17,7 @@ and deleted the owner's Music, Pictures, ~/.config, ~/.local and dotfiles. There
 - **Never `rm -rf` a path built from HOME, `~`, os.homedir() or an unset or empty variable.** Delete only directories this
   process created with mkdtemp; anything else goes to the Bin (`trash`) or is left alone.
 - **Every agent brief repeats these rules.** Before any bulk deletion or destructive command: stop and ask the owner.
+
+## Tests before a merge
+
+Nothing merges to main until `scripts/cloud-test.sh` passes in a cloud session on the merged result; the PR says so with the totals. This is a rule, not a lock: GitHub's free plan cannot block a merge. What the script cannot run it lists as not tested.
