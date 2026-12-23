@@ -1,11 +1,29 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy</title>
-<style>body{font:16px/1.5 -apple-system,system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 16px;color:#222;background:#fff}a{color:#0b57d0;display:inline-block;min-width:44px;min-height:44px;line-height:44px}@media(prefers-color-scheme:dark){body{color:#ddd;background:#111}a{color:#8ab4f8}}</style></head>
-<body><h1>Privacy policy</h1>
-<p>Watches Calendar is a personal app used only by its owner.</p>
-<ul><li>It reads and writes calendar events through the Google Calendar API, only for the signed-in account, and only to show and edit them on the owner's Apple Watch.</li>
-<li>Events are cached on the Watch itself. The sign-in token is kept in the Watch's Keychain.</li>
-<li>No data is sent to any server other than Google's, and nothing is shared, sold or used for advertising.</li>
-<li>Signing out, or removing access at myaccount.google.com/permissions, stops all access.</li></ul>
-<p>Use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.</p>
-<p><a href="index.html">Home</a></p></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Privacy policy · Watches Calendar</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="site.css"></head>
+<body class="narrow">
+<header class="site"><div class="wrap"><nav aria-label="Site"><a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect class="mark-bg" width="32" height="32" rx="8"/><rect class="mark-top" x="7" y="9" width="18" height="4"/><rect class="mark-body" x="7" y="13" width="18" height="12"/><rect class="mark-cell" x="9.5" y="15" width="3.5" height="2.5"/><rect class="mark-cell" x="14.25" y="15" width="3.5" height="2.5"/><rect class="mark-cell" x="19" y="15" width="3.5" height="2.5"/><rect class="mark-cell" x="9.5" y="19.5" width="3.5" height="2.5"/><rect class="mark-cell" x="14.25" y="19.5" width="3.5" height="2.5"/><rect class="mark-cell" x="19" y="19.5" width="3.5" height="2.5"/></svg><span>Watches Calendar</span></a></nav></div></header>
+<main>
+<div class="prose">
+<h1>Privacy policy</h1>
+<p class="meta">Last updated 19 December 2026</p>
+<p>Watches Calendar is a personal app used only by its owner, on the owner's Apple Watch. It asks Google for three kinds of access:</p>
+<ul class="scopes">
+<li id="events" data-scope="calendar.events"><b>Your calendar events <span class="access">(read and write)</span></b>Shows your Google Calendar events and lets you create and edit them. Only for the account you sign in with.</li>
+<li id="calendars" data-scope="calendar.calendarlist.readonly"><b>The list of your calendars <span class="access">(read only)</span></b>So you can choose which calendars to show.</li>
+<li id="timezone" data-scope="calendar.settings.readonly"><b>Your calendar's time zone <span class="access">(read only)</span></b>So event times appear in your time zone.</li>
+</ul>
+<h2>Where your data goes</h2>
+<div class="points">
+<p><b>Stored on your Watch.</b> Events are kept on the Watch so they show without a connection. Your sign-in is stored in the Watch's Keychain.</p>
+<p><b>Never shared.</b> Nothing is sent to any server other than Google's. Nothing is shared, sold or used for advertising.</p>
+<p><b>Turn it off.</b> Signing out of the app, or removing its access in your <a href="https://myaccount.google.com/permissions">Google account</a>, stops all access.</p>
+</div>
+<p class="note">Use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.</p>
+<h2>Contact</h2>
+<p>Questions: <a href="https://github.com/orhanar/watches-calendar/issues">open an issue on GitHub</a>. Please don't put personal details in a public issue.</p>
+</div>
+</main>
+<footer class="site"><div class="wrap"><a href="privacy.html" aria-current="page">Privacy policy</a><span>&copy; 2026 Orhan Arifoglu</span></div></footer>
+</body></html>
 <!-- requirements: .planning/REQUIREMENTS.md -->
