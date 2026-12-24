@@ -37,11 +37,16 @@ total() { sed 's/\x1b\[[0-9;]*m//g' "$1" | awk -v k="$2" '
   k=="fail" && l ~ /^FAILED [0-9]+ of [0-9]+$/ { split(l,q," "); s+=q[2] }
   l ~ /tests passed, [0-9]+ tests failed out of [0-9]+$/ { split(l,q," "); n=split(l,z," "); b=0; for(i=1;i<=n;i++) if (z[i]=="failed") b=z[i-2]; if (k=="fail") s+=b; if (k=="pass") s+=z[n]-b }
   END { print s+0 }'; }
+show_failure() { # the lines that say what failed, then the end of the step log
+  sed 's/\x1b\[[0-9;]*m//g' "$L" | grep -E '^ *not ok|^✖|^FAILED|^ERROR| FAIL |●|✗|Error:' | grep -vE '^ *(#|ok |✔|✓)' | sort -u | head -20 | cut -c1-240
+  echo "      --- last lines"
+  tail -15 "$L" | cut -c1-240
+}
 step() { # step <name> <command>
   case "$1" in *"$ONLY"*) ;; *) return ;; esac
   L="$W/log/$RAN.log"; t=$(date +%s); clean timeout "${STEP_TIMEOUT:-3600}" bash -c "$2" > "$L" 2>&1; x=$?; RAN=$((RAN+1))
   p=$(total "$L" pass); f=$(total "$L" fail); k=$(total "$L" skip); PASSED=$((PASSED+p)); FAILED=$((FAILED+f)); SKIPPED=$((SKIPPED+k))
-  if [ $x = 0 ]; then echo "ok    $1  (${p} passed, ${k} skipped, $(( $(date +%s)-t ))s)"; else RED=$((RED+1)); echo "RED   $1  (exit $x, ${p} passed, ${f} failed, $(( $(date +%s)-t ))s)"; sed 's/\x1b\[[0-9;]*m//g' "$L" | grep -E '^ *not ok|^✖|^FAILED|^ERROR| FAIL |●|✗|Error:' | grep -vE '^ *(#|ok |✔|✓)' | sort -u | head -20 | cut -c1-240; echo "      --- last lines"; tail -15 "$L" | cut -c1-240; fi
+  if [ $x = 0 ]; then echo "ok    $1  (${p} passed, ${k} skipped, $(( $(date +%s)-t ))s)"; else RED=$((RED+1)); echo "RED   $1  (exit $x, ${p} passed, ${f} failed, $(( $(date +%s)-t ))s)"; show_failure; fi
 }
 
 echo "cloud-test: $(basename "$REPO") at $(git rev-parse --short HEAD)"

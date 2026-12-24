@@ -7,19 +7,23 @@ import json, os, re, subprocess, sys
 try: cmd = json.load(sys.stdin).get("tool_input", {}).get("command", "") or ""
 except Exception: sys.exit(0)
 # a real "git ... push" at the start of a command (after ; & | ( or a newline, and any VAR=value words), not the words inside an echo
-PUSH = re.compile(r"(?:^|[;&|(\n])\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:\S*/)?git(?:\s+-[cC]\s+\S+|\s+--?[A-Za-z][\w-]*(?:=\S+)?)*\s+push\b([^;&|\n]*)")
+PUSH = re.compile(r"(?:^|[;&|(\n])\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:\S*/)?git((?:\s+-[cC]\s+\S+|\s+--?[A-Za-z][\w-]*(?:=\S+)?)*)\s+push\b([^;&|\n]*)")
 pushes = PUSH.findall(cmd)
 if not pushes: sys.exit(0)
 def refuse(why):
     sys.stderr.write("PUSH GATE: " + why + "\n"); sys.exit(2)
 if re.search(r"--no-verify|core\.hooksPath", cmd):
     refuse("a push may not skip the checks (--no-verify, core.hooksPath). If a check is wrong, fix the check.")
-root = os.environ.get("CLAUDE_PROJECT_DIR") or "."
-def git(*a):
-    r = subprocess.run(["git", "-C", root, *a], capture_output=True, text=True); return r.stdout.strip() if r.returncode == 0 else None
-branch = git("rev-parse", "--abbrev-ref", "HEAD")
-if branch is None: sys.exit(0)
-for args in pushes:
+home = os.environ.get("CLAUDE_PROJECT_DIR") or "."
+for opts, args in pushes:
+    # "git -C <folder> push": the folder being pushed is the one that is judged, not the folder the session started in
+    m = re.search(r"-C\s+(\S+)", opts); root = os.path.join(home, m.group(1).strip(chr(34) + chr(39))) if m else home
+    def git(*a):
+        r = subprocess.run(["git", "-C", root, *a], capture_output=True, text=True); return r.stdout.strip() if r.returncode == 0 else None
+    top = git("rev-parse", "--show-toplevel"); branch = git("rev-parse", "--abbrev-ref", "HEAD")
+    if top is None or branch is None: refuse("the folder this push is made from could not be read (" + root + "), so it cannot be judged.")
+    root = top
+    if not os.path.exists(os.path.join(root, "scripts", "push-gate.sh")): continue  # a project that has no push gate
     words = args.split()
     refs = [w for w in words if not w.startswith("-")][1:]  # after the remote name
     to_main = any(re.search(r"(^|[:+/])main$", w) for w in refs) or (not refs and branch == "main") or (branch == "main" and any(w in ("HEAD", "@") for w in refs))

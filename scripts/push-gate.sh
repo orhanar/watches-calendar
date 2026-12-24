@@ -13,13 +13,19 @@ cd "$(git rev-parse --show-toplevel)" || exit 2
 DIR="$(git rev-parse --git-common-dir)/push-gate"; mkdir -p "$DIR"
 tree() { git rev-parse "${1:-HEAD}^{tree}"; }
 case "${1:-}" in
-  check)
-    if [ -f "$DIR/$(tree)" ]; then echo "push-gate: pass on record for this code: $(head -1 "$DIR/$(tree)")"; exit 0; fi
-    echo "push-gate: NO pass on record for the code at HEAD. Run: bash scripts/push-gate.sh run" >&2; exit 1;;
+  check)  # check [commit]: the commit a push carries, HEAD when none is named
+    C=${2:-HEAD}
+    # every commit that would be new on main must be signed (a commit made with another HOME loses the signing settings)
+    UNSIGNED=$(for c in $(git rev-list "$C" --not origin/main 2>/dev/null); do git cat-file commit "$c" | sed '/^$/q' | grep -q '^gpgsig' || echo "$(git rev-parse --short "$c")"; done)
+    if [ -n "$UNSIGNED" ]; then echo "push-gate: UNSIGNED commit(s): $(echo $UNSIGNED). Main takes signed commits only. Make the commit again with the session's own git settings (do not change HOME for git commit; keep GIT_CONFIG_GLOBAL)." >&2; exit 1; fi
+    if [ -f "$DIR/$(tree "$C")" ]; then echo "push-gate: pass on record for this code: $(head -1 "$DIR/$(tree "$C")")"; exit 0; fi
+    echo "push-gate: NO pass on record for the code at $(git rev-parse --short "$C"). Run: bash scripts/push-gate.sh run" >&2; exit 1;;
   run|full) ;;
   *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2;;
 esac
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "push-gate: commit first; the gate tests committed code" >&2; exit 2; }
+# a shallow copy has no history, and some projects' tests read the history
+[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" != true ] || git fetch -q --unshallow origin 2>/dev/null || true
 MODE=full; WHY="asked for"
 if [ "$1" = run ]; then
   WHY="this project has no affected-tests script"
@@ -38,7 +44,13 @@ if [ "$1" = run ]; then
 fi
 if [ "$MODE" = full ]; then
   echo "push-gate: running the full test script ($WHY)"
-  bash scripts/cloud-test.sh || { echo "push-gate: RED. Nothing was recorded; main is not to be pushed." >&2; exit 1; }
+  # the full test command: scripts/cloud-test.sh, or the one line in scripts/push-gate.cmd where a project names its own
+  if [ -f scripts/push-gate.cmd ]; then FULL=$(head -1 scripts/push-gate.cmd); else FULL="bash scripts/cloud-test.sh"; fi
+  bash -c "$FULL" || { echo "push-gate: RED. Nothing was recorded; main is not to be pushed." >&2; exit 1; }
+fi
+# the project's own Gates check: nothing new may be red, nothing on the debt list may have grown (scripts/front-door.sh)
+if [ -f scripts/front-door.sh ]; then
+  bash scripts/front-door.sh || { echo "push-gate: RED (the Gates check). Nothing was recorded; main is not to be pushed." >&2; exit 1; }
 fi
 echo "$MODE pass, $(date -u +%Y-%m-%dT%H:%MZ), commit $(git rev-parse --short HEAD)" > "$DIR/$(tree)"
 echo "push-gate: GREEN ($MODE). Recorded for commit $(git rev-parse --short HEAD); it may be pushed to main."
