@@ -16,6 +16,9 @@ Every path from `git ls-files`, with a verdict. Owner row 268: every file that m
 | CLAUDE.md | working instructions for sessions and agents in this repo; its rules are owner standing orders recorded in Project Gates (ENFORCEMENT-TABLE, REL-14) and none is a requirement of the home page or privacy policy |
 | .planning/BRANCH-CONSOLIDATION-2026-12-23.md | what each unmerged branch held on 2026-12-23; a record, it states no requirement of the product |
 | scripts/cloud-test.sh | code: runs every check a cloud session can run; its rule is in CLAUDE.md |
+| scripts/push-gate.sh | code: runs the tests before a push to main and records a pass for the exact code; its rule is in CLAUDE.md |
+| scripts/claude-push-hook.sh | code: refuses a push to main that has no recorded pass; called from .claude/settings.json |
+| .claude/settings.json | code: session settings: the one hook that calls scripts/claude-push-hook.sh |
 | LICENSE | the all-rights-reserved licence text; it states no requirement of the product |
 | docs/vision/README.md | a pointer only: says where the owner's vision lives and that no standalone vision file is written yet; it reproduces nothing and states no requirement |
 | docs/release-checklist.md | owner checklist draft for WC-002; it points at the ledger row and states no new requirement of the product |

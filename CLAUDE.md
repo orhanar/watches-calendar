@@ -20,4 +20,4 @@ and deleted the owner's Music, Pictures, ~/.config, ~/.local and dotfiles. There
 
 ## Tests before a merge
 
-Nothing merges to main until `scripts/cloud-test.sh` passes in a cloud session on the merged result; the PR says so with the totals. This is a rule, not a lock: GitHub's free plan cannot block a merge. What the script cannot run it lists as not tested.
+Main takes a commit only after `bash scripts/push-gate.sh run` passed on exactly that code. Then push straight to main: no pull request. The gate tests what the change affects where that is safe to tell, and everything otherwise; a nightly full run on main checks it. Never skip it (`--no-verify`), never force-push main. A red run means fix the code, not the gate. What a cloud machine cannot test, `scripts/cloud-test.sh` lists as not tested.
