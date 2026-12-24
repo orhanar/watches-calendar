@@ -12,8 +12,8 @@ pushes = PUSH.findall(cmd)
 if not pushes: sys.exit(0)
 def refuse(why):
     sys.stderr.write("PUSH GATE: " + why + "\n"); sys.exit(2)
-if re.search(r"--no-verify|core\.hooksPath", cmd):
-    refuse("a push may not skip the checks (--no-verify, core.hooksPath). If a check is wrong, fix the check.")
+if re.search(r"--no-verify|hookspath", cmd, re.I):  # git reads its setting names in any letter case, so any spelling counts
+    refuse("a push may not skip the checks (--no-verify, or another hooks folder). If a check is wrong, fix the check.")
 home = os.environ.get("CLAUDE_PROJECT_DIR") or "."
 for opts, args in pushes:
     # "git -C <folder> push": the folder being pushed is the one that is judged, not the folder the session started in

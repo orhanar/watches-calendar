@@ -13,6 +13,8 @@ if [ ! -e gates.config.yaml ] && [ ! -d .gates ]; then echo "front-door: this pr
 G=${GATES_ENGINE_DIR:-$HOME/.gates/engine/current}
 [ -f "$G/src/cli.mjs" ] || { echo "front-door: the Gates engine is needed (GATES_ENGINE_DIR=<a checkout of the release this project uses>). A check that cannot run is not a pass." >&2; exit 2; }
 T=$(mktemp -d "${TMPDIR:-/tmp}/front-door.XXXXXX") || exit 2
+# some gates parse the code with the project's own packages; without them they are red for no reason
+if [ -f package-lock.json ] && [ ! -d node_modules ]; then npm ci --ignore-scripts --no-audit --no-fund > "$T/npm.log" 2>&1 || { echo "front-door: npm ci failed, so the Gates check cannot run" >&2; tail -5 "$T/npm.log" >&2; exit 2; }; fi
 run() { env -u GATES_CLI HOME="$T" TMPDIR="$T" GATES_ENGINE_DIR="$G" node "$G/src/cli.mjs" check "$@"; }
 run --json > "$T/run.json" 2> "$T/json.err"
 run > "$T/run.txt" 2>&1
@@ -35,8 +37,10 @@ def headline(gid):
                 if '✗' in m or '🔴' in m or '✖' in m: return m[:200]
             return (body[0] if body else '')[:200]
     return ''
+# only a number that counts findings ("6 gap(s)", "28 of 28 declared feature(s)"), never a line number, "30 days" or "42 source file(s) read"
+COUNT = re.compile(r'(\d+)(?: of \d+)?(?: [A-Za-z-]+){0,3} (?:gap|finding|problem|violation|feature|error|control|offender|leak|walk|test|mutant|row)(?:\(s\)|s)?\b(?! read)')
 def number(h):
-    m = re.search(r'\d+', h); return int(m.group()) if m else None
+    m = COUNT.search(h or ''); return int(m.group(1)) if m else None
 now = {g: {'says': headline(g), 'n': number(headline(g))} for g in red}
 old = json.load(open(F)) if os.path.exists(F) else None
 base = json.loads(os.environ['BASE']) if os.environ.get('BASE', '').strip() else None
@@ -47,7 +51,12 @@ if mode == '--record':
         src = (base or old)['gates']
         grown = [g for g in now if g not in src]
         if grown: print('front-door: the debt list cannot take new entries: ' + ', '.join(grown), file=sys.stderr); sys.exit(1)
-        out = dict(base or old); out['gates'] = {g: {'says': now[g]['says'], 'n': min(x for x in (now[g]['n'], src[g].get('n')) if x is not None) if (now[g]['n'] is not None or src[g].get('n') is not None) else None} for g in src if g in now}
+        out = dict(base or old); out['gates'] = {}
+        for g in src:
+            if g not in now: continue
+            was = number(src[g].get('says'))
+            keep = src[g] if was is not None and now[g]['n'] is not None and now[g]['n'] > was else now[g]  # never record a bigger number
+            out['gates'][g] = {'says': keep['says'], 'n': number(keep['says'])}
     json.dump(out, open(F, 'w'), indent=2, ensure_ascii=False); open(F, 'a').write('\n')
     print('front-door: debt list written: %d gate(s) (%s)' % (len(out['gates']), ', '.join(out['gates']) or 'none')); sys.exit(0)
 if old is None:
@@ -59,11 +68,13 @@ if base is not None:
         if g not in base['gates']: bad.append('%s: added to the debt list (main does not carry it); debt only shrinks' % g)
 for g in red:
     if g not in debt: bad.append('%s: NEW failure: %s' % (g, now[g]['says']))
-    elif now[g]['n'] is not None and debt[g].get('n') is not None and now[g]['n'] > debt[g]['n']: bad.append('%s: WORSE than the debt on record (%d, was %d): %s' % (g, now[g]['n'], debt[g]['n'], now[g]['says']))
+    else:
+        was = number(debt[g].get('says'))  # read again from the words: lists written before kit 2.1 hold numbers that count nothing
+        if now[g]['n'] is not None and was is not None and now[g]['n'] > was: bad.append('%s: WORSE than the debt on record (%d, was %d): %s' % (g, now[g]['n'], was, now[g]['says']))
 if bad:
     print('front-door: REFUSED\n  ' + '\n  '.join(bad), file=sys.stderr); sys.exit(1)
 cleared = [g for g in debt if g not in red]
 print('front-door: no new failure. %d passed; debt on record: %d gate(s)%s' % (run.get('passed', 0), len(debt), (' (' + ', '.join(debt) + ')') if debt else ''))
 if cleared: print('front-door: CLEARED since the list was written: ' + ', '.join(cleared) + '. Shrink the list: bash scripts/front-door.sh --record')
 PY
-x=$?; case "$T" in "${TMPDIR:-/tmp}"/front-door.??????) rm -rf -- "$T";; esac; exit $x
+exit $?   # the small mktemp folder above is left for the system to clear: many projects allow no recursive delete in a script

@@ -16,8 +16,8 @@ case "${1:-}" in
   check)  # check [commit]: the commit a push carries, HEAD when none is named
     C=${2:-HEAD}
     # every commit that would be new on main must be signed (a commit made with another HOME loses the signing settings)
-    UNSIGNED=$(for c in $(git rev-list "$C" --not origin/main 2>/dev/null); do git cat-file commit "$c" | sed '/^$/q' | grep -q '^gpgsig' || echo "$(git rev-parse --short "$c")"; done)
-    if [ -n "$UNSIGNED" ]; then echo "push-gate: UNSIGNED commit(s): $(echo $UNSIGNED). Main takes signed commits only. Make the commit again with the session's own git settings (do not change HOME for git commit; keep GIT_CONFIG_GLOBAL)." >&2; exit 1; fi
+    UNSIGNED=$(git rev-list "$C" --not origin/main 2>/dev/null | while read -r c; do git cat-file commit "$c" | sed '/^$/q' | grep -q '^gpgsig' || printf '%s ' "$(git rev-parse --short "$c")"; done)
+    if [ -n "$UNSIGNED" ]; then echo "push-gate: UNSIGNED commit(s): ${UNSIGNED% }. Main takes signed commits only. Make the commit again with the session's own git settings (do not change HOME for git commit; keep GIT_CONFIG_GLOBAL)." >&2; exit 1; fi
     if [ -f "$DIR/$(tree "$C")" ]; then echo "push-gate: pass on record for this code: $(head -1 "$DIR/$(tree "$C")")"; exit 0; fi
     echo "push-gate: NO pass on record for the code at $(git rev-parse --short "$C"). Run: bash scripts/push-gate.sh run" >&2; exit 1;;
   run|full) ;;
