@@ -26,6 +26,15 @@ esac
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "push-gate: commit first; the gate tests committed code" >&2; exit 2; }
 # a shallow copy has no history, and some projects' tests read the history
 [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" != true ] || git fetch -q --unshallow origin 2>/dev/null || true
+# a row is ticked only with its proof (kit 2.4, pipeline/ROWS.md): seconds, so it comes first
+START=$(date +%s)
+if [ -f scripts/row-gate.py ]; then
+  python3 scripts/row-gate.py || { echo "push-gate: RED (the requirement rows). Nothing was recorded; main is not to be pushed." >&2; exit 1; }
+elif [ -f .planning/REQUIREMENTS.md ] && git cat-file -e origin/main:scripts/row-gate.py 2>/dev/null; then echo "push-gate: main has scripts/row-gate.py and this change removes it; install the kit again" >&2; exit 2; fi
+# no walk, no push: what this change leaves unproven is walked and judged first, because the records are part of the code the tests pass
+if [ -f scripts/walk-gate.sh ]; then
+  bash scripts/walk-gate.sh || { echo "push-gate: RED (the walks). Nothing was recorded; main is not to be pushed." >&2; exit 1; }
+elif [ -f .gates/cloud-walk.json ]; then echo "push-gate: this project has a walk plan and no scripts/walk-gate.sh; install the kit again" >&2; exit 2; fi
 MODE=full; WHY="asked for"
 if [ "$1" = run ]; then
   WHY="this project has no affected-tests script"
@@ -51,6 +60,10 @@ fi
 # the project's own Gates check: nothing new may be red, nothing on the debt list may have grown (scripts/front-door.sh)
 if [ -f scripts/front-door.sh ]; then
   bash scripts/front-door.sh || { echo "push-gate: RED (the Gates check). Nothing was recorded; main is not to be pushed." >&2; exit 1; }
+fi
+# the proof of a ticked row must have run, and its walk must still be about this code
+if [ -f scripts/row-gate.py ]; then
+  python3 scripts/row-gate.py after "$START" || { echo "push-gate: RED (the proof of a ticked row). Nothing was recorded; main is not to be pushed." >&2; exit 1; }
 fi
 echo "$MODE pass, $(date -u +%Y-%m-%dT%H:%MZ), commit $(git rev-parse --short HEAD)" > "$DIR/$(tree)"
 echo "push-gate: GREEN ($MODE). Recorded for commit $(git rev-parse --short HEAD); it may be pushed to main."

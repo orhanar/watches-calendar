@@ -21,3 +21,7 @@ and deleted the owner's Music, Pictures, ~/.config, ~/.local and dotfiles. There
 ## Tests before a merge
 
 Main takes a commit only after `bash scripts/push-gate.sh run` passed on exactly that code. Then push straight to main: no pull request. The gate tests what the change affects where that is safe to tell, and everything otherwise; a nightly full run on main checks it. Never skip it (`--no-verify`), never force-push main. A red run means fix the code, not the gate. What a cloud machine cannot test, `scripts/cloud-test.sh` lists as not tested.
+
+## Before a row is ticked
+
+A row of `.planning/REQUIREMENTS.md` is ticked only with its proof, as tags at the end of its line, and `scripts/row-gate.py` (run by the push gate) refuses it otherwise. Every row says `[face: user]` (a person sees, hears, taps, types or receives it) or `[face: none: <reason>]`. A ticked row that nobody meets names its test: `[check: <test file> › <test name>]`. A ticked user-facing row names `[walk: <id>]`, a real scenario walked start to finish and judged pass, and `[ui: .planning/ui-verdicts/<ID>.json]`, a verdict BEATS from someone who did not build it. Built but not yet walked and judged: leave it open, with `[built, walk owed]` at the end. A named check that is removed, renamed or skipped, and a stale walk, stop the push. The rule in full: `pipeline/ROWS.md` in workspace-config.
