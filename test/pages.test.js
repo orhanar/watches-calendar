@@ -298,3 +298,11 @@ test('WC-012 rendered full page at 360 and 1280, light and dark: no horizontal s
 function rgb(hex) { const c = hex.replace('#', '').match(/../g).map((h) => parseInt(h, 16)); return `rgb(${c.join(', ')})`; }
 function lightBg() { return rgb(light.bg); }
 function darkBg() { return rgb(dark.bg); }
+
+// NAME-UI-01: what a person sees carries the project's current name.
+test('NAME-UI-01 every page title and header shows Watches Calendar', () => {
+  for (const s of [home, priv]) {
+    assert.match(s, /<title>(?:[^<]* \u00b7 )?Watches Calendar<\/title>/);
+    assert.match(s, /<span>Watches Calendar<\/span>/);
+  }
+});

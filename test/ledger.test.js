@@ -65,9 +65,9 @@ test('no unticked row is evidence-free and no email appears on a page (WC-011)',
   assert.ok(rowIds.size >= 1);
 });
 
-test('every row is a bold standard row, and all 17 rows are there (WC-001..WC-013 and the four owner orders)', () => {
+test('every row is a bold standard row, and all 18 rows are there (WC-001..WC-013 and the five owner orders)', () => {
   for (const l of rowLines) assert.match(l, STANDARD_ROW, 'not a standard row: ' + l.slice(0, 80));
-  const want = ['OWN-1887-01', 'OWN-1912-01', 'OWN-1913-01', 'OWN-1920-01', ...Array.from({ length: 13 }, (_, i) => 'WC-' + String(i + 1).padStart(3, '0'))];
+  const want = ['NAME-UI-01', 'OWN-1887-01', 'OWN-1912-01', 'OWN-1913-01', 'OWN-1920-01', ...Array.from({ length: 13 }, (_, i) => 'WC-' + String(i + 1).padStart(3, '0'))];
   assert.deepStrictEqual([...rowIds].sort(), want);
-  assert.strictEqual(rowLines.length, 17);
+  assert.strictEqual(rowLines.length, 18);
 });
