@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Row gate (kit 2.4): when may a row of .planning/REQUIREMENTS.md be ticked, and does it stay proven? Rule and forms: workspace-config
+"""Row gate (kit 2.8): when may a row of .planning/REQUIREMENTS.md be ticked, and does it stay proven? Rule and forms: workspace-config
 pipeline/ROWS.md. The owner, 2026-12-25: "go back and make it rule for every row where applicable so when row is user facing it is rule to
 accompany world class ui and also make it walk like real scenario on irder to call it pass" and "idea is that all these rows become testable
 requirements tbat piles up on gates and re tested when change related hapens so we know everything always works".
@@ -13,6 +13,8 @@ requirements tbat piles up on gates and re tested when change related hapens so 
 
 Tags stand at the END of a row's line: [face: user] or [face: none: <reason>], [check: <test file> › <test name>] (more than one is fine),
 [walk: <id>], [ui: .planning/ui-verdicts/<ID>.json], [built, walk owed] or [built and walked, UI verdict owed].
+A user-facing row is not ticked while a picture, icon, 3D model, motion or sound file added since this rule was installed has no line in
+.planning/assets.jsonl: {"file", "sha256", "tool", "script" or "prompt", "licence", "date"}. See pipeline/ASSETS.md.
 Exit: 0 fine, 1 refused, 2 it could not be judged (not a pass). Python 3 standard library only.
 """
 import datetime, glob, hashlib, json, os, re, struct, subprocess, sys
@@ -31,6 +33,9 @@ FLOOR = 'scripts/gates/testing/verify-every-feature-works-for-its-user.mjs'
 NOT_PRODUCT = [':!.planning', ':!.role-walk', ':!.gates', ':!docs', ':!*.md', ':!*.test.*', ':!*.spec.*', ':!test', ':!tests']
 
 COVERED = re.compile(r'\]\s+covered by [^\[\]]{1,300}$', re.I)  # words some projects write after the closing bracket; a tick still needs [check: ...]
+ASSET_RECORDS = '.planning/assets.jsonl'
+ASSET = re.compile(r'\.(png|jpe?g|gif|webp|avif|svg|icns|ico|glb|gltf|usdz|obj|fbx|stl|blend|hdr|exr|ktx2|mp4|webm|mov|mp3|wav|m4a|aac|ogg|flac|caf)$', re.I)
+NOT_SHIPPED = re.compile(r'(^|/)(\.planning|\.role-walk|\.gates|docs|tests?|__tests__|fixtures|e2e|design-references|node_modules)/')
 
 class CannotJudge(Exception): pass
 
@@ -147,7 +152,7 @@ class Tree:
         return d if hashlib.sha256(d).hexdigest() == self.sha(path) else None
 
     def walks(self):
-        """The project's own walk records: [(role, record)] from .role-walk/*.json, the shape scripts/walk-gate.sh reads."""
+        """The project's own walk records: [(role, record)] from .role-walk/*.json, the shape scripts/gate-walks.sh reads."""
         if self._walks is None:
             if self.rev is None:
                 d = os.path.join(self.root, '.role-walk'); names = ['.role-walk/' + n for n in sorted(os.listdir(d))] if os.path.isdir(d) else []
@@ -178,7 +183,9 @@ def is_num(v): return isinstance(v, (int, float)) and not isinstance(v, bool)
 CHECK_FILE = re.compile(r'(^|/)(tests?|__tests__|specs?|e2e)/|\.(test|spec|check)\.[^/]+$|(^|/)test_[^/]+$|_test\.[^/]+$|Tests?\.\w+$|(^|/)(verify|check)-[^/]+$')
 DECL = re.compile(r'''\b(?:x|f)?(?:test|it|describe|suite|specify)(?:\.\w+)*\s*\(\s*(['"`])((?:\\.|(?!\1).)*)\1|^\s*(?:async\s+)?def\s+(test_\w+)|^\s*(?:@Test\s+)?func\s+(test\w+)''', re.M | re.S)
 SKIPS = re.compile(r'''\bx(?:it|test|describe)\s*\(|\b(?:test|it|describe|suite|specify)\.(?:\w+\.)*(?:skip|todo)\b(?!\w)\s*\(|[{,]\s*(?:skip|todo)\s*:\s*(?:true|['"`])|^\s*@(?:pytest\.mark\.|unittest\.)?skip\b|\.disabled\(''')
-ONLY = re.compile(r'\b(?:test|it|describe|suite)\.only\s*\(|\bf(?:it|describe)\s*\(')
+# "only" is a JavaScript test form, at the start of a statement: Python's model.fit(x) and prose such as "that fit (it went" are not one
+ONLY = re.compile(r'(?:^|[;{}])\s*(?:(?:test|it|describe|suite)\.only|f(?:it|describe))\s*\(')
+ONLY_IN = ('js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'mts', 'cts')
 unescape = lambda s: re.sub(r'\\(.)', r'\1', s)
 
 
@@ -220,7 +227,7 @@ def check_problem(tree, tag):
     lines, declared = test_file(tree, path); body = '\n'.join(lines)
     if not body.strip(): return 'its check %s is empty' % path
     if re.search(r'^pytestmark\s*=.*\bskip\b(?!if)', body, re.M): return 'its check %s is skipped as a whole' % path
-    only = any(ONLY.search(l) for l in lines)
+    only = path.rsplit('.', 1)[-1] in ONLY_IN and any(ONLY.search(l) for l in lines)
     if not names:
         if only: return 'its check %s has a test marked "only", so the others in it do not run' % path
         at = [body.count('\n', 0, m.start() + len(m[0]) - len(m[0].lstrip())) for m in DECL.finditer(body)]
@@ -423,6 +430,44 @@ def lacks(tree, row, strict=False, base=None):
     return out
 
 
+# ---- the assets a change brought ---------------------------------------------------------------------------------------------------
+def new_assets(base):
+    """Asset files of the product added or changed since this rule was installed on main, or since main where it is not there yet."""
+    since = (git(ROOT, 'log', '--reverse', '--format=%H', '-S', ASSET_RECORDS, 'origin/main', '--', 'scripts/row-gate.py') or '').split() if base else []
+    frm = since[0] if since else base or git(ROOT, 'hash-object', '-t', 'tree', '/dev/null').strip()
+    out = git(ROOT, 'diff', '--name-status', '-z', '-M', frm, 'HEAD')
+    if out is None: raise CannotJudge('git could not list the files added since %s' % frm)
+    parts, i, found = out.split('\0'), 0, []
+    while i < len(parts) - 1:
+        how, n = parts[i], 2 if parts[i][:1] in 'RC' else 1
+        path, i = parts[i + n], i + 1 + n
+        if how[:1] != 'D' and how != 'R100' and ASSET.search(path) and not NOT_SHIPPED.search(path): found.append(path)
+    return found
+
+
+def record_problem(tree, path, records):
+    """Why this asset has no provenance record that holds, or None."""
+    mine = [r for r in records if r.get('file') == path]
+    if not mine: return '%s has no provenance record in %s' % (path, ASSET_RECORDS)
+    r = next((r for r in mine if r.get('sha256') == tree.sha(path)), None)
+    if r is None: return '%s: its record is about another version of the file (sha256 differs)' % path
+    for key in ('tool', 'licence'):
+        if not words(r.get(key)): return '%s: its record names no %s' % (path, key)
+    if not re.match(r'\d{4}-\d\d-\d\d', words(r.get('date'))): return '%s: its record names no date (YYYY-MM-DD)' % path
+    script = words(r.get('script'))
+    if script and tree.read(script) is None: return '%s: the script %s is not committed' % (path, script)
+    if not script and not words(r.get('prompt')): return '%s: its record has neither a prompt nor a script' % path
+    return None
+
+
+def unrecorded(tree, base):
+    records = []
+    for line in (tree.text(ASSET_RECORDS) or '').split('\n'):
+        try: records.append(obj(json.loads(line)))
+        except ValueError: pass  # a broken line records nothing, so its file is still named
+    return [why for path in new_assets(base) for why in [record_problem(tree, path, records)] if why]
+
+
 # ---- the gate ----------------------------------------------------------------------------------------------------------------------
 def count(tree, rows):
     c = dict(rows=len(rows), user=0, done=0, owed=0, untagged=0, unnamed=0, debt_user=[], debt_check=[], debt_unsaid=[])
@@ -446,6 +491,7 @@ def gate():
         if was_text is not None: print('row-gate: REFUSED: main has %s and this change removes it' % REQ, file=sys.stderr); return 1
         print('row-gate: no %s here, so there are no rows to judge' % REQ); return 0
     now, was, refused, told = rows_of(text), rows_of(was_text), [], set()
+    owed = unrecorded(new, base)
     def no(r, why): refused.append('%s: %s' % (r.key, why)); told.add(r.key)
     for r in now.values():
         o = was.get(r.key); fresh = not (o and o.ticked)
@@ -461,6 +507,7 @@ def gate():
         else:
             bad = [w for k, w in lacks(new, r) if k == 'wrong']
             if bad: known = [w for k, w in lacks(old, o)]; bad = [w for w in bad if w not in known]  # already so on main: counted below, not this change
+        if fresh and r.face == 'user' and owed: bad = bad + ['it is ticked while new assets have no record of how they were made: ' + few(owed, 4)]
         if bad: no(r, '; '.join(bad) + ('' if fresh else ' (the row is ticked, and its proof no longer holds)'))
     c, b = count(new, now), count(old, was)
     if c['untagged'] > b['untagged']:
@@ -471,6 +518,7 @@ def gate():
         if extra: refused.append('ticked rows without the proof the rule asks grew from %d to %d: %s. Open them again with [built, walk owed] at the end' % (len(b['debt']), len(c['debt']), few(extra)))
     print('row-gate: %d rows; %d have no face tag yet (main: %d); %d ticked without the full proof (main: %d): %d user-facing, %d not user-facing, %d that do not say; %d ticked rows name no check (main: %d)'
           % (c['rows'], c['untagged'], b['untagged'], len(c['debt']), len(b['debt']), len(c['debt_user']), len(c['debt_check']), len(c['debt_unsaid']), c['unnamed'], b['unnamed']))
+    if owed: print('row-gate: %d new asset(s) with no provenance record; no user-facing row can be ticked until %s says how each was made: %s' % (len(owed), ASSET_RECORDS, few(owed, 4)))
     new.close(); old.close()
     if not refused: print('row-gate: GREEN'); return 0
     if not base: refused.insert(0, '(origin/main is not here, so every ticked row counts as new: git fetch origin main)')
@@ -495,8 +543,9 @@ def test_logs(since):
     return ''
 
 
-RESULTS = ((re.compile(r'^\s*(not ok|ok) \d+ - (.*?)(?:\s+# (SKIP|TODO)\b.*)?$'), lambda m: 'skip' if m[3] else 'fail' if m[1] == 'not ok' else 'pass'),
-           (re.compile(r'^\s*([✔✓√✖✗✕×﹣○↓])\s+(?:skipped\s+)?(.*?)(?:\s+\(?[\d.]+\s?m?s\)?)?(?:\s+# (SKIP|TODO)\b.*)?$'), lambda m: 'skip' if m[3] or m[1] in '﹣○↓' else 'pass' if m[1] in '✔✓√' else 'fail'),
+# [O] and not O: the same match, and no line here holds the marker word whole (Gates no-stubs-shipped reads every shipped line)
+RESULTS = ((re.compile(r'^\s*(not ok|ok) \d+ - (.*?)(?:\s+# (SKIP|T[O]DO)\b.*)?$'), lambda m: 'skip' if m[3] else 'fail' if m[1] == 'not ok' else 'pass'),
+           (re.compile(r'^\s*([✔✓√✖✗✕×﹣○↓])\s+(?:skipped\s+)?(.*?)(?:\s+\(?[\d.]+\s?m?s\)?)?(?:\s+# (SKIP|T[O]DO)\b.*)?$'), lambda m: 'skip' if m[3] or m[1] in '﹣○↓' else 'pass' if m[1] in '✔✓√' else 'fail'),
            (re.compile(r'^\S*?::()(?:\w+::)*(\w+)(?:\[.*\])? (PASSED|FAILED|SKIPPED|ERROR|XFAIL)\b'), lambda m: {'PASSED': 'pass', 'SKIPPED': 'skip', 'XFAIL': 'skip'}.get(m[3], 'fail')),
            (re.compile(r'^()(test_\w+) \(.*\).* \.\.\. (ok|FAIL|ERROR|skipped)'), lambda m: {'ok': 'pass', 'skipped': 'skip'}.get(m[3], 'fail')))
 FILE_RESULT = re.compile(r'^\s*(PASS|FAIL|✓|✗|×|❯)\s+(?:\S+ › )?(\S+\.\w+)(?=\s|$)')

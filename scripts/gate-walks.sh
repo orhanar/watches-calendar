@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # No walk, no push: stage 3 of the pipeline (workspace-config pipeline/WALKS.md). scripts/push-gate.sh runs this first.
+# Called scripts/walk-gate.sh until kit 2.6: that name matched a project's own sweep of scripts/walk-*.sh. Its messages still say "walk-gate:".
 #
-#   bash scripts/walk-gate.sh      walk what this change leaves unproven, have it judged, and refuse unless every such walk passed
+#   bash scripts/gate-walks.sh      walk what this change leaves unproven, have it judged, and refuse unless every such walk passed
 #
 # Gates says which features are unproven. Each one the walk plan (.gates/cloud-walk.json) covers is walked with scripts/cloud-walk.sh, through
 # `gates walk`, and judged by the judge the project declares. An unproven feature the plan does not cover is refused when main had it

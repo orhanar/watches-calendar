@@ -20,7 +20,8 @@ Every path from `git ls-files`, with a verdict. Owner row 268: every file that m
 | scripts/claude-push-hook.sh | code: refuses a push to main that has no recorded pass; called from .claude/settings.json |
 | scripts/front-door.sh | code: runs the project's own Gates check and refuses anything new or worse than the debt on record; called by scripts/push-gate.sh; its rule is in CLAUDE.md |
 | scripts/row-gate.py | code: judges a tick of a ledger row against its proof; run by scripts/push-gate.sh; its rule is in CLAUDE.md under "Before a row is ticked" and its words restate that standard rule |
-| scripts/walk-gate.sh | code: walks again what a change made stale; run by scripts/push-gate.sh; its rule is in CLAUDE.md |
+| scripts/gate-walks.sh | code: walks again what a change made stale; run by scripts/push-gate.sh; its rule is in CLAUDE.md |
+| scripts/test_push_gate.py | code: the push gate kit's test of the gate itself, run over throwaway repositories; its rule is in CLAUDE.md; justified: its words restate the standard rule, not new work |
 | .claude/settings.json | code: session settings: the one hook that calls scripts/claude-push-hook.sh |
 | LICENSE | the all-rights-reserved licence text; it states no requirement of the product |
 | docs/vision/README.md | a pointer only: says where the owner's vision lives and that no standalone vision file is written yet; it reproduces nothing and states no requirement |
