@@ -1,6 +1,6 @@
 # Requirements sources: watches-calendar
 
-Every path from `git ls-files`, with a verdict. Owner row 268: every file that might hold a requirement is consolidated under .planning/REQUIREMENTS.md.
+Every path from `git ls-files`, with a verdict. `test/ledger.test.js` needs this list. The rows themselves are kept in the private Watches project.
 
 ## Holds requirements
 | Path | Rows | Pointer |
@@ -11,10 +11,9 @@ Every path from `git ls-files`, with a verdict. Owner row 268: every file that m
 ## Holds none
 | Path | Reason |
 |---|---|
-| .planning/REQUIREMENTS.md | the ledger itself |
+| .planning/REQUIREMENTS.md | says where the rows are kept, and lists their ids |
 | .planning/REQUIREMENTS-SOURCES.md | this index |
-| CLAUDE.md | working instructions for sessions and agents in this repo; its rules are owner standing orders recorded in Project Gates (ENFORCEMENT-TABLE, REL-14) and none is a requirement of the home page or privacy policy |
-| .planning/BRANCH-CONSOLIDATION-2026-12-23.md | what each unmerged branch held on 2026-12-23; a record, it states no requirement of the product |
+| CLAUDE.md | working instructions for sessions and agents in this repo; none of its rules is a requirement of the home page or privacy policy |
 | scripts/cloud-test.sh | code: runs every check a cloud session can run; its rule is in CLAUDE.md |
 | scripts/push-gate.sh | code: runs the tests before a push to main and records a pass for the exact code; its rule is in CLAUDE.md |
 | scripts/claude-push-hook.sh | code: refuses a push to main that has no recorded pass; called from .claude/settings.json |
@@ -24,8 +23,7 @@ Every path from `git ls-files`, with a verdict. Owner row 268: every file that m
 | scripts/test_push_gate.py | code: the push gate kit's test of the gate itself, run over throwaway repositories; its rule is in CLAUDE.md; justified: its words restate the standard rule, not new work |
 | .claude/settings.json | code: session settings: the one hook that calls scripts/claude-push-hook.sh |
 | LICENSE | the all-rights-reserved licence text; it states no requirement of the product |
-| .planning/PRODUCT-FLOW.md | says which rows carry each journey; justified: it restates rows, it states no new requirement |
-| docs/vision/README.md | a pointer only: says where the owner's vision lives and that no standalone vision file is written yet; it reproduces nothing and states no requirement |
+| docs/vision/README.md | a pointer only: says where the vision is kept; it reproduces nothing and states no requirement |
 | docs/release-checklist.md | owner checklist draft for WC-002; it points at the ledger row and states no new requirement of the product |
 | docs/oauth-verification.md | draft submission text for WC-009, restating privacy.html; it states no new requirement of the product |
 | docs/evidence/index-360-light.png | full-page screenshot evidence for WC-012 (360px, light); an image, it states no requirement of the product |
