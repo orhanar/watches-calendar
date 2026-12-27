@@ -6,7 +6,7 @@ Every path from `git ls-files`, with a verdict. Owner row 268: every file that m
 | Path | Rows | Pointer |
 |---|---|---|
 | index.html | WC-001, WC-002, WC-003, WC-012 | trailing comment |
-| privacy.html | WC-004, WC-005, WC-006, WC-007, WC-008, WC-009, WC-010, WC-012 | trailing comment |
+| privacy.html | WC-004, WC-005, WC-006, WC-007, WC-008, WC-009, WC-010, WC-012, WC-014, WC-015 | trailing comment |
 
 ## Holds none
 | Path | Reason |
@@ -24,6 +24,7 @@ Every path from `git ls-files`, with a verdict. Owner row 268: every file that m
 | scripts/test_push_gate.py | code: the push gate kit's test of the gate itself, run over throwaway repositories; its rule is in CLAUDE.md; justified: its words restate the standard rule, not new work |
 | .claude/settings.json | code: session settings: the one hook that calls scripts/claude-push-hook.sh |
 | LICENSE | the all-rights-reserved licence text; it states no requirement of the product |
+| .planning/PRODUCT-FLOW.md | says which rows carry each journey; justified: it restates rows, it states no new requirement |
 | docs/vision/README.md | a pointer only: says where the owner's vision lives and that no standalone vision file is written yet; it reproduces nothing and states no requirement |
 | docs/release-checklist.md | owner checklist draft for WC-002; it points at the ledger row and states no new requirement of the product |
 | docs/oauth-verification.md | draft submission text for WC-009, restating privacy.html; it states no new requirement of the product |
