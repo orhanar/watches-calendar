@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Row gate (kit 2.8): when may a row of .planning/REQUIREMENTS.md be ticked, and does it stay proven? Rule and forms: workspace-config
-pipeline/ROWS.md. The owner, 2026-12-25: "go back and make it rule for every row where applicable so when row is user facing it is rule to
-accompany world class ui and also make it walk like real scenario on irder to call it pass" and "idea is that all these rows become testable
-requirements tbat piles up on gates and re tested when change related hapens so we know everything always works".
+pipeline/ROWS.md. The owner's words behind this rule are kept in the private Watches project.
 
   python3 scripts/row-gate.py                      judge the committed change against origin/main (scripts/push-gate.sh runs this first)
   python3 scripts/row-gate.py after <time>         after the tests: did the named checks run, are the walks still about this code
